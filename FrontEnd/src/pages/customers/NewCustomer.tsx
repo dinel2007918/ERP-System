@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
+import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
 export default function NewCustomer() {
+    const [canAuthorizeCreditLimit] = useState(() => hasAccess(getSessionUser(), "credit_limit_auth"));
     // Form state
     const [customerCode, setCustomerCode] = useState("");
     const [customerName, setCustomerName] = useState("");
@@ -26,7 +28,9 @@ export default function NewCustomer() {
         setShowCustDropdown(true);
 
         try {
-            const res = await fetch(`http://localhost:5005/api/customers/search?q=${val}`);
+            const res = await fetch(`http://localhost:5005/api/customers/search?q=${val}`, {
+                headers: authHeaders()
+            });
             const data = await res.json();
             setCustomerResults(Array.isArray(data) ? data : []);
         } catch (e) { }
@@ -60,7 +64,7 @@ export default function NewCustomer() {
             try {
                 const response = await fetch("http://localhost:5005/api/customers/next-customer-code", {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: { "Content-Type": "application/json", ...authHeaders() },
                     body: JSON.stringify({ name: customerName })
                 });
                 const data = await response.json();
@@ -83,7 +87,9 @@ export default function NewCustomer() {
         }
 
         try {
-            const response = await fetch(`http://localhost:5005/api/customers/recall-by-name/${customerName}`);
+            const response = await fetch(`http://localhost:5005/api/customers/recall-by-name/${customerName}`, {
+                headers: authHeaders()
+            });
             const data = await response.json();
 
             if (!response.ok) {
@@ -130,7 +136,8 @@ export default function NewCustomer() {
             const response = await fetch("http://localhost:5005/api/customers", {
                 method: "POST",
                 headers: {
-                    "Content-Type": "application/json"
+                    "Content-Type": "application/json",
+                    ...authHeaders()
                 },
                 body: JSON.stringify(customer)
             });
@@ -273,6 +280,7 @@ export default function NewCustomer() {
                                     placeholder="Enter Maximum Credit Limit"
                                     value={creditLimit}
                                     onChange={(e) => setCreditLimit(e.target.value)}
+                                    disabled={!canAuthorizeCreditLimit}
                                 />
                             </div>
                             <div className="form-group">
@@ -283,6 +291,7 @@ export default function NewCustomer() {
                                     placeholder="Number of Days (E.g. 30)"
                                     value={creditPeriod}
                                     onChange={(e) => setCreditPeriod(e.target.value)}
+                                    disabled={!canAuthorizeCreditLimit}
                                 />
                             </div>
                         </>

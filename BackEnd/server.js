@@ -16,6 +16,9 @@ import supplierRouter from "./routes/supplier.js";
 import purchaseReturnRouter from "./routes/purchaseReturn.js";
 import usersRouter from "./routes/users.js";
 import dashboardRouter from "./routes/dashboard.js";
+import salesReportRouter from "./routes/salesReport.js";
+import customerReportRouter from "./routes/customerReport.js";
+import cashEntriesRouter from "./routes/cashEntries.js";
 
 import { authenticateToken } from "./authMiddleware.js";
 
@@ -44,6 +47,9 @@ app.use("/api/purchase-invoices", purchaseInvoiceRouter);
 app.use("/api/suppliers", supplierRouter);
 app.use("/api/purchase-returns", purchaseReturnRouter);
 app.use("/api/dashboard", dashboardRouter);
+app.use("/api/sales-reports", salesReportRouter);
+app.use("/api/customer-reports", customerReportRouter);
+app.use("/api/cash-entries", cashEntriesRouter);
 // ...one app.use per route file
 
 app.listen(5005, () => console.log("Server running on http://localhost:5005"));

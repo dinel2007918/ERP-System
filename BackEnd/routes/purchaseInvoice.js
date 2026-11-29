@@ -1,5 +1,6 @@
 import express from 'express';
 import promiseDb from '../dataBase.js';
+import { hasUserAccess } from '../authMiddleware.js';
 
 const router = express.Router();
 
@@ -46,6 +47,10 @@ router.get("/suppliers/search", async (req, res) => {
 
 // Create Purchase Invoice (and Overwrite Item Global Costs)
 router.post("/", async (req, res) => {
+    if (!hasUserAccess(req.user, 'cost_price_access')) {
+        return res.status(403).json({ success: false, message: "Cost Price Access is required to post purchase invoices." });
+    }
+
     console.log("==> PURCHASE INVOICE PAYLOAD RECEIVED:");
     console.log(JSON.stringify(req.body, null, 2));
     const { supplierData, invoiceNumber, invoiceDate, items } = req.body;
@@ -82,10 +87,20 @@ router.post("/", async (req, res) => {
             const qty = parseFloat(it.quantity);
             const nCost = parseFloat(it.newCost || 0);
             const nSalePrice = parseFloat(it.newSalePrice || 0);
-            const d1 = parseFloat(it.discount1 || 0);
-            const d2 = parseFloat(it.discount2 || 0);
-            const d3 = parseFloat(it.discount3 || 0);
+            let d1 = parseFloat(it.discount1 || 0);
+            let d2 = parseFloat(it.discount2 || 0);
+            let d3 = parseFloat(it.discount3 || 0);
             const lineTotal = qty * nCost;
+
+            if (!hasUserAccess(req.user, 'max_disc_modify')) {
+                const [currentDiscounts] = await connection.query(
+                    "SELECT `1st_discount`, `2st_discount`, `3st_discount` FROM items WHERE Item_Code = ?",
+                    [it.itemCode]
+                );
+                d1 = currentDiscounts[0]?.["1st_discount"] ?? 0;
+                d2 = currentDiscounts[0]?.["2st_discount"] ?? 0;
+                d3 = currentDiscounts[0]?.["3st_discount"] ?? 0;
+            }
 
             // Log purchase item line
             await connection.query(
@@ -100,9 +115,9 @@ router.post("/", async (req, res) => {
                 `UPDATE items SET 
                 Cost = ?, 
                 sale_price = ?, 
-                1st_discount = ?, 
-                2st_discount = ?, 
-                3st_discount = ?,
+                \`1st_discount\` = ?,
+                \`2st_discount\` = ?,
+                \`3st_discount\` = ?,
                 stock_quantity = COALESCE(stock_quantity, 0) + ?
                 WHERE Item_Code = ?`,
                 [nCost, nSalePrice, d1, d2, d3, qty, it.itemCode]

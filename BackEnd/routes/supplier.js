@@ -1,5 +1,6 @@
 import express from 'express';
 import promiseDb from '../dataBase.js';
+import { hasUserAccess } from '../authMiddleware.js';
 
 const router = express.Router();
 
@@ -41,8 +42,17 @@ router.post("/", async (req, res) => {
         const _address = (address || '').toUpperCase();
         const _status = isActive === false ? 'INACTIVE' : 'ACTIVE';
         const _paymentType = paymentType || 'Cash';
-        const _credit_limit = parseFloat(creditLimit) || 0;
-        const _credit_period = parseInt(creditPeriod) || 0;
+        let _credit_limit = parseFloat(creditLimit) || 0;
+        let _credit_period = parseInt(creditPeriod) || 0;
+
+        if (!hasUserAccess(req.user, 'credit_limit_auth')) {
+            const [existingSuppliers] = await connection.query(
+                "SELECT credit_limit, credit_period FROM suppliers WHERE supplier_code = ?",
+                [_supplier_code]
+            );
+            _credit_limit = existingSuppliers[0]?.credit_limit ?? 0;
+            _credit_period = existingSuppliers[0]?.credit_period ?? 0;
+        }
 
         const query = `
             INSERT INTO suppliers 
@@ -152,9 +162,9 @@ router.post("/pay", async (req, res) => {
         // 1. Insert Payment Log
         const [payRes] = await connection.query(`
             INSERT INTO supplier_payments 
-            (supplier_id, amount, payment_method, cheque_number, cheque_bank, cheque_date, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        `, [supplierId, amount, paymentMethod, chequeNumber || null, chequeBank || null, chequeDate || null, initialStatus]);
+            (supplier_id, amount, payment_method, cheque_number, cheque_bank, cheque_date, status, settled_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, IF(? = 'COMPLETED', NOW(), NULL))
+        `, [supplierId, amount, paymentMethod, chequeNumber || null, chequeBank || null, chequeDate || null, initialStatus, initialStatus]);
 
         // 2. FIFO Application to Invoices (Only if NOT a pending cheque)
         // If it's a cheque, balances aren't deducted until it clears.
@@ -262,7 +272,10 @@ router.put("/cheques/:id/status", async (req, res) => {
             }
         }
 
-        await connection.query("UPDATE supplier_payments SET status = ? WHERE id = ?", [newStatus, paymentId]);
+        await connection.query(
+            "UPDATE supplier_payments SET status = ?, settled_at = IF(? = 'CLEARED', NOW(), NULL) WHERE id = ?",
+            [newStatus, newStatus, paymentId]
+        );
 
         await connection.commit();
         res.json({ success: true, message: `Supplier Cheque securely marked as ${newStatus}` });

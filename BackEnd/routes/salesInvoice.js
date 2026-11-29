@@ -3,6 +3,7 @@ import db from "../dataBase.js";
 
 const router = express.Router();
 const promiseDb = db.promise();
+const SHIPPING_METHODS = new Set(["Company Delivery", "Courier", "Other"]);
 
 function canPostInvoices(user) {
     return !!user?.invoice_post_access || (Array.isArray(user?.privileges) && user.privileges.includes("draft-invoices"));
@@ -26,7 +27,8 @@ router.post("/", async (req, res) => {
         amountPaid,
         paymentMethod,
         shippingMethod,
-        courierName,
+        shippingStatus,
+        shippingRemarks,
         status           // 'DRAFT' or 'POSTED'
     } = req.body;
 
@@ -37,6 +39,21 @@ router.post("/", async (req, res) => {
     const invoiceStatus = status || 'POSTED';
     if (!['DRAFT', 'POSTED'].includes(invoiceStatus)) {
         return res.status(400).json({ success: false, message: "Invalid invoice status" });
+    }
+    const invoiceShippingStatus = shippingStatus || 'TO_SHIP';
+    if (!['TO_SHIP', 'SHIPPED'].includes(invoiceShippingStatus)) {
+        return res.status(400).json({ success: false, message: "Invalid shipping status" });
+    }
+    const normalizedShippingMethod = typeof shippingMethod === "string" ? shippingMethod.trim() : "";
+    const normalizedShippingRemarks = typeof shippingRemarks === "string" ? shippingRemarks.trim() : "";
+    if (shippingRemarks != null && typeof shippingRemarks !== "string") {
+        return res.status(400).json({ success: false, message: "Shipping remarks must be text." });
+    }
+    if (normalizedShippingRemarks.length > 255) {
+        return res.status(400).json({ success: false, message: "Shipping remarks must be 255 characters or fewer." });
+    }
+    if (invoiceShippingStatus === 'SHIPPED' && !SHIPPING_METHODS.has(normalizedShippingMethod)) {
+        return res.status(400).json({ success: false, message: "Select Company Delivery, Courier, or Other before marking an invoice shipped." });
     }
     if (invoiceStatus === 'POSTED' && !canPostInvoices(req.user)) {
         return res.status(403).json({ success: false, message: "You do not have permission to post sales invoices." });
@@ -60,9 +77,9 @@ router.post("/", async (req, res) => {
 
         // Create Invoice Header
         const [invResult] = await connection.query(`
-            INSERT INTO sales_invoices (invoice_number, customer_id, sales_order_id, invoice_date, subtotal, discount, grand_total, amount_paid, payment_method, status, created_by, shipping_method, courier_name, shipping_status)
+            INSERT INTO sales_invoices (invoice_number, customer_id, sales_order_id, invoice_date, subtotal, discount, grand_total, amount_paid, payment_method, status, created_by, shipping_method, shipping_remarks, shipping_status)
             VALUES (?, ?, ?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `, [invoiceNumber, customerId, orderId || null, subtotal, discountTotal, grandTotal, amountPaid || 0, paymentMethod || 'Cash', invoiceStatus, req.user.id, shippingMethod || null, courierName || null, invoiceStatus === 'POSTED' ? 'TO_SHIP' : null]);
+        `, [invoiceNumber, customerId, orderId || null, subtotal, discountTotal, grandTotal, amountPaid || 0, paymentMethod || 'Cash', invoiceStatus, req.user.id, invoiceShippingStatus === "SHIPPED" ? normalizedShippingMethod : null, normalizedShippingRemarks || null, invoiceShippingStatus]);
 
         const invoiceId = invResult.insertId;
 
@@ -183,7 +200,7 @@ router.get("/shipping", async (req, res) => {
     const connection = await promiseDb.getConnection();
     try {
         const [invoices] = await connection.query(`
-            SELECT i.id, i.invoice_number, i.invoice_date as date, i.grand_total, i.shipping_method, i.courier_name, i.shipping_status, c.customer_name
+            SELECT i.id, i.invoice_number, i.invoice_date as date, i.grand_total, i.shipping_method, i.shipping_remarks, i.shipping_status, c.customer_name
             FROM sales_invoices i
             LEFT JOIN customers c ON i.customer_id = c.id
             WHERE i.status = 'POSTED' AND i.shipping_status = 'TO_SHIP'
@@ -201,20 +218,28 @@ router.put("/:id/shipping", async (req, res) => {
     if (!canManageShipping(req.user)) {
         return res.status(403).json({ success: false, message: "You do not have permission to update shipping." });
     }
-    const { shippingMethod, courierName, shippingStatus } = req.body;
+    const { shippingMethod, shippingRemarks, shippingStatus } = req.body;
     if (!['TO_SHIP', 'SHIPPED'].includes(shippingStatus)) {
         return res.status(400).json({ success: false, message: "Invalid shipping status." });
     }
-    if (shippingStatus === 'SHIPPED' && (!shippingMethod?.trim() || !courierName?.trim())) {
-        return res.status(400).json({ success: false, message: "Shipping method and courier are required before marking an invoice shipped." });
+    const normalizedShippingMethod = typeof shippingMethod === "string" ? shippingMethod.trim() : "";
+    const normalizedShippingRemarks = typeof shippingRemarks === "string" ? shippingRemarks.trim() : "";
+    if (shippingRemarks != null && typeof shippingRemarks !== "string") {
+        return res.status(400).json({ success: false, message: "Shipping remarks must be text." });
+    }
+    if (normalizedShippingRemarks.length > 255) {
+        return res.status(400).json({ success: false, message: "Shipping remarks must be 255 characters or fewer." });
+    }
+    if (shippingStatus === 'SHIPPED' && !SHIPPING_METHODS.has(normalizedShippingMethod)) {
+        return res.status(400).json({ success: false, message: "Select Company Delivery, Courier, or Other before marking an invoice shipped." });
     }
     const connection = await promiseDb.getConnection();
     try {
         const [result] = await connection.query(`
             UPDATE sales_invoices
-            SET shipping_method = ?, courier_name = ?, shipping_status = ?
+            SET shipping_method = ?, shipping_remarks = ?, shipping_status = ?
             WHERE id = ? AND status = 'POSTED'
-        `, [shippingMethod?.trim() || null, courierName?.trim() || null, shippingStatus, req.params.id]);
+        `, [normalizedShippingMethod || null, normalizedShippingRemarks || null, shippingStatus, req.params.id]);
         if (result.affectedRows === 0) {
             return res.status(404).json({ success: false, message: "Posted invoice not found." });
         }
@@ -378,7 +403,13 @@ router.post("/:id/approve", async (req, res) => {
         }
 
         // Update status
-        await connection.query("UPDATE sales_invoices SET status = 'POSTED', shipping_status = 'TO_SHIP' WHERE id = ?", [invoiceId]);
+        if (invoice.shipping_status === 'SHIPPED' && !SHIPPING_METHODS.has(invoice.shipping_method)) {
+            throw new Error("Select Company Delivery, Courier, or Other before posting an invoice as shipped.");
+        }
+        await connection.query(
+            "UPDATE sales_invoices SET status = 'POSTED', shipping_status = COALESCE(shipping_status, 'TO_SHIP') WHERE id = ?",
+            [invoiceId]
+        );
 
         await connection.commit();
         res.json({ success: true, message: "Draft successfully approved and posted." });

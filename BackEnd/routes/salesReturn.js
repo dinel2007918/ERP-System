@@ -109,7 +109,10 @@ router.post("/", async (req, res) => {
 
         // If cash refund, just mark status as REFUNDED natively if they already handed over cash on the UI
         if (returnType === 'CASH_REFUND') {
-            await connection.query("UPDATE sales_returns SET status = 'REFUNDED' WHERE id = ?", [returnId]);
+            await connection.query(
+                "UPDATE sales_returns SET status = 'REFUNDED', refunded_at = NOW() WHERE id = ?",
+                [returnId]
+            );
         }
 
         await connection.commit();
@@ -204,7 +207,10 @@ router.put("/:id/refund", async (req, res) => {
     const returnId = req.params.id;
     const connection = await promiseDb.getConnection();
     try {
-        await connection.query("UPDATE sales_returns SET status = 'REFUNDED' WHERE id = ?", [returnId]);
+        await connection.query(
+            "UPDATE sales_returns SET status = 'REFUNDED', refunded_at = NOW() WHERE id = ?",
+            [returnId]
+        );
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });

@@ -1,48 +1,73 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
 export default function ItemInquiry() {
     const [searchTerm, setSearchTerm] = useState("");
-    const [searchResults, setSearchResults] = useState([]);
-    const [showDropdown, setShowDropdown] = useState(false);
-
+    const [searchResults, setSearchResults] = useState<any[]>([]);
+    const [brands, setBrands] = useState<any[]>([]);
+    const [brandFilter, setBrandFilter] = useState("");
+    const [searchError, setSearchError] = useState("");
+    const [brandError, setBrandError] = useState("");
+    const [searchLoading, setSearchLoading] = useState(false);
     const [loading, setLoading] = useState(false);
     const [report, setReport] = useState<any>(null);
-    const [hasCostAccess, setHasCostAccess] = useState(true);
+    const hasCostAccess = hasAccess(getSessionUser(), "cost_price_access");
 
     useEffect(() => {
-        try {
-            const uStr = localStorage.getItem("erp_user");
-            if (uStr) {
-                const u = JSON.parse(uStr);
-                if (u.role !== "ADMINISTRATOR" && u.role !== "Admin") {
-                    setHasCostAccess(!!u.cost_price_access);
-                }
-            }
-        } catch (e) { }
+        let cancelled = false;
+        fetch("http://localhost:5005/api/brands", { headers: authHeaders() })
+            .then(async response => {
+                if (!response.ok) throw new Error("Unable to load brands.");
+                return response.json();
+            })
+            .then(data => {
+                if (!cancelled) setBrands(data);
+            })
+            .catch(error => {
+                if (!cancelled) setBrandError(error.message);
+            });
+        return () => { cancelled = true; };
     }, []);
 
-    const handleSearchInput = async (e: any) => {
-        const val = e.target.value;
-        setSearchTerm(val);
-        if (val.length > 0) {
-            setShowDropdown(true);
-            try {
-                const res = await fetch(`http://localhost:5005/api/newItem/search?q=${val}`);
-                const data = await res.json();
-                setSearchResults(data.items || []);
-            } catch (err) {
-                console.error(err);
+    useEffect(() => {
+        let cancelled = false;
+        const timeout = window.setTimeout(async () => {
+            if (!searchTerm.trim() && !brandFilter) {
+                setSearchResults([]);
+                setSearchError("");
+                setSearchLoading(false);
+                return;
             }
-        } else {
-            setShowDropdown(false);
-        }
-    };
+
+            setSearchLoading(true);
+            setSearchError("");
+            try {
+                const params = new URLSearchParams({ q: searchTerm.trim() });
+                if (brandFilter) params.set("brandId", brandFilter);
+                const response = await fetch(`http://localhost:5005/api/newItem/search?${params}`, {
+                    headers: authHeaders()
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || data.error || "Unable to search items.");
+                if (!cancelled) setSearchResults(data.items || []);
+            } catch (error: any) {
+                if (!cancelled) setSearchError(error.message || "Unable to search items.");
+            } finally {
+                if (!cancelled) setSearchLoading(false);
+            }
+        }, 250);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timeout);
+        };
+    }, [searchTerm, brandFilter]);
 
     const loadReport = async (itemCode: string) => {
         setLoading(true);
-        setShowDropdown(false);
         try {
-            const res = await fetch(`http://localhost:5005/api/newItem/report/${itemCode}`);
+            const res = await fetch(`http://localhost:5005/api/newItem/report/${itemCode}`, {
+                headers: authHeaders()
+            });
             const data = await res.json();
             if (data.success) {
                 setReport(data);
@@ -50,7 +75,7 @@ export default function ItemInquiry() {
             } else {
                 alert(data.error || "Failed to load report");
             }
-        } catch (err) {
+        } catch {
             alert("Error loading report");
         } finally {
             setLoading(false);
@@ -61,32 +86,80 @@ export default function ItemInquiry() {
         <div className="form-container" style={{ maxWidth: '1000px', margin: 'auto' }}>
             <h2 className="form-title">Item Inquiry</h2>
 
-            <div className="form-group" style={{ position: 'relative', zIndex: 10 }}>
-                <label>Search Item (Code, Product ID, or Description)</label>
-                <input
-                    type="text"
-                    className="form-input"
-                    value={searchTerm}
-                    onChange={handleSearchInput}
-                    placeholder="Search for items..."
-                />
-                {showDropdown && searchResults.length > 0 && (
-                    <div className="autocomplete-dropdown" style={{ top: '100%' }}>
-                        {searchResults.map((item: any) => {
-                            const availableStr = (Number(item.stock_quantity) || 0) - (Number(item.reserved_stock) || 0) - (Number(item.draft_stock) || 0);
-                            return (
-                                <div
-                                    key={item.Item_Code}
-                                    className="autocomplete-item"
-                                    onMouseDown={() => loadReport(item.Item_Code)}
-                                >
-                                    <strong>{item.Product_ID}</strong> - {item.Description} (Available: {availableStr} | Physical: {item.stock_quantity})
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
+            <div className="form-grid">
+                <div className="form-group">
+                    <label>Search by Item Name, Internal Code, or OEM Part Number</label>
+                    <input
+                        type="text"
+                        className="form-input"
+                        value={searchTerm}
+                        onChange={(event) => setSearchTerm(event.target.value)}
+                        placeholder="Search products and linked part numbers..."
+                    />
+                </div>
+                <div className="form-group">
+                    <label>Brand / OEM Filter</label>
+                    <select className="form-input" value={brandFilter} onChange={(event) => setBrandFilter(event.target.value)}>
+                        <option value="">All brands</option>
+                        {brands.map((brand: any) => (
+                            <option key={brand.id} value={String(brand.id)}>
+                                {brand.brand_name || brand.brand_code}
+                            </option>
+                        ))}
+                    </select>
+                </div>
             </div>
+
+            {searchLoading && <p>Searching items...</p>}
+            {searchError && <p role="alert" style={{ color: "#b91c1c" }}>{searchError}</p>}
+            {brandError && <p role="alert" style={{ color: "#b91c1c" }}>{brandError}</p>}
+            {(searchTerm.trim() || brandFilter) && (
+                <div className="table-responsive" style={{ overflowX: "auto", marginBottom: "2rem" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", minWidth: "900px" }}>
+                        <thead>
+                            <tr style={{ backgroundColor: "#f1f5f9" }}>
+                                <th style={{ padding: "10px" }}>Item Code</th>
+                                <th style={{ padding: "10px" }}>Product Name</th>
+                                <th style={{ padding: "10px" }}>Brand / Part Number</th>
+                                <th style={{ padding: "10px", textAlign: "right" }}>Stock</th>
+                                <th style={{ padding: "10px", textAlign: "right" }}>Selling Price</th>
+                                {hasCostAccess && <th style={{ padding: "10px", textAlign: "right" }}>Cost Price</th>}
+                                <th style={{ padding: "10px" }}>Warehouse</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {searchResults.map((item: any) => (
+                                <tr
+                                    key={item.Item_Code}
+                                    onClick={() => loadReport(item.Item_Code)}
+                                    style={{ borderBottom: "1px solid #e2e8f0", cursor: "pointer" }}
+                                >
+                                    <td style={{ padding: "10px" }}>{item.Item_Code}</td>
+                                    <td style={{ padding: "10px" }}>{item.Description}</td>
+                                    <td style={{ padding: "10px" }}>
+                                        {item.oemMappings?.length
+                                            ? item.oemMappings.map((mapping: any) => `${mapping.brandName} / ${mapping.partNumber}`).join(", ")
+                                            : item.legacy_brand_name || "—"}
+                                    </td>
+                                    <td style={{ padding: "10px", textAlign: "right" }}>{item.stock_quantity}</td>
+                                    <td style={{ padding: "10px", textAlign: "right" }}>{Number(item.sale_price || 0).toFixed(2)}</td>
+                                    {hasCostAccess && (
+                                        <td style={{ padding: "10px", textAlign: "right" }}>{Number(item.Cost || 0).toFixed(2)}</td>
+                                    )}
+                                    <td style={{ padding: "10px" }}>{item.warehouse_name || "Main Warehouse"}</td>
+                                </tr>
+                            ))}
+                            {!searchLoading && searchResults.length === 0 && (
+                                <tr>
+                                    <td colSpan={hasCostAccess ? 7 : 6} style={{ padding: "14px", textAlign: "center" }}>
+                                        No matching items found.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            )}
 
             {loading && <p>Loading report...</p>}
 
@@ -153,7 +226,7 @@ export default function ItemInquiry() {
                                     ))
                                 ) : (
                                     <tr>
-                                        <td colSpan={5} style={{ padding: '12px', textAlign: 'center', color: '#94a3b8' }}>No purchase invoices recorded for this item.</td>
+                                        <td colSpan={hasCostAccess ? 5 : 4} style={{ padding: '12px', textAlign: 'center', color: '#94a3b8' }}>No purchase invoices recorded for this item.</td>
                                     </tr>
                                 )}
                             </tbody>

@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
+import { authHeaders, getSessionUser, hasAccess } from "../../access";
+
+type OemMappingDraft = {
+    brandId: string;
+    newBrandName: string;
+    newBrandMode: boolean;
+    partNumber: string;
+};
+
+const EMPTY_OEM_MAPPING: OemMappingDraft = { brandId: "", newBrandName: "", newBrandMode: false, partNumber: "" };
+
 export default function AddItem() {
     //item details
-    const [groupCode, setGroupCode] = useState("");
-    const [groupSearchTerm, setGroupSearchTerm] = useState("");
-    const [showGroupDropdown, setShowGroupDropdown] = useState(false);
-    const [typeCode, setTypeCode] = useState("");
-    const [typeSearchTerm, setTypeSearchTerm] = useState("");
-    const [showTypeDropdown, setShowTypeDropdown] = useState(false);
-    const [Brand, setBrand] = useState("");
+    const [brandCode, setBrandCode] = useState("");
     const [brandSearchTerm, setBrandSearchTerm] = useState("");
     const [showBrandDropdown, setShowBrandDropdown] = useState(false);
     const [itemCode, setItemcode] = useState("");
@@ -20,62 +25,40 @@ export default function AddItem() {
     const [discount1, setDiscount1] = useState("");
     const [discount2, setDiscount2] = useState("");
     const [discount3, setDiscount3] = useState("");
-    const [brand, setbrand] = useState<any[]>([]);
-    const [group_code, setGroup_code] = useState<any[]>([]);
-    const [type_code, setType_code] = useState<any[]>([]);
+    const [initialStock, setInitialStock] = useState("0");
+    const [oemMappings, setOemMappings] = useState<OemMappingDraft[]>([]);
+    const [brands, setBrands] = useState<any[]>([]);
 
     const [recalledItemCode, setRecalledItemCode] = useState("");
     const [searchResults, setSearchResults] = useState([]);
     const [showSearchDropdown, setShowSearchDropdown] = useState(false);
 
-    const [hasCostAccess, setHasCostAccess] = useState(true);
-
-    useEffect(() => {
-        try {
-            const uStr = localStorage.getItem("erp_user");
-            if (uStr) {
-                const u = JSON.parse(uStr);
-                if (u.role !== "ADMINISTRATOR" && u.role !== "Admin") {
-                    setHasCostAccess(!!u.cost_price_access);
-                }
-            }
-        } catch (e) { }
-    }, []);
+    const [hasCostAccess] = useState(() => hasAccess(getSessionUser(), "cost_price_access"));
+    const [canModifyDiscounts] = useState(() => hasAccess(getSessionUser(), "max_disc_modify"));
+    const primaryBrandCode = brandCode;
 
     //load the excisting brands from the database
     useEffect(() => {
-        fetch("http://localhost:5005/api/brands")
+        fetch("http://localhost:5005/api/brands", { headers: authHeaders() })
             .then(Response => Response.json())
             .then(data => {
-                setbrand(data);
+                setBrands(data);
             });
 
-        fetch("http://localhost:5005/api/group_code")
-            .then(Response => Response.json())
-            .then(data => {
-                setGroup_code(data);
-            });
-
-        fetch("http://localhost:5005/api/type_code")
-            .then(Response => Response.json())
-            .then(data => {
-                setType_code(data);
-            });
     }, []);
 
-    // Auto-generate Item Code when groupCode, typeCode, and Brand are selected
+    // Keep existing item codes stable while recalling; generate new codes from the primary brand.
     useEffect(() => {
         if (recalledItemCode) {
-            setItemcode(recalledItemCode);
             return;
         }
 
-        if (groupCode && typeCode && Brand) {
+        if (primaryBrandCode) {
             setIsGenerating(true);
             fetch("http://localhost:5005/api/newItem/next-item-code", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ groupCode, typeCode, brandCode: Brand })
+                headers: { "Content-Type": "application/json", ...authHeaders() },
+                body: JSON.stringify({ brandCode: primaryBrandCode })
             })
                 .then(res => res.json())
                 .then(data => {
@@ -95,72 +78,40 @@ export default function AddItem() {
                     setIsGenerating(false);
                 });
         } else {
-            // Clear item code if not all 3 are selected yet
             setItemcode("");
         }
-    }, [groupCode, typeCode, Brand]);
-
-    const handleGroupSearch = (e: any) => {
-        const value = e.target.value.toUpperCase();
-        setGroupSearchTerm(value);
-        setShowGroupDropdown(true);
-
-        const match = group_code.find((g: any) =>
-            (g.group_name || g.group_code).toLowerCase() === value.toLowerCase()
-        );
-        if (match) {
-            setGroupCode(match.group_code);
-        } else {
-            setGroupCode("");
-        }
-    };
-
-    const handleSelectGroup = (g: any) => {
-        setGroupSearchTerm(g.group_name || g.group_code);
-        setGroupCode(g.group_code);
-        setShowGroupDropdown(false);
-    };
-
-    const handleTypeSearch = (e: any) => {
-        const value = e.target.value.toUpperCase();
-        setTypeSearchTerm(value);
-        setShowTypeDropdown(true);
-
-        const match = type_code.find((t: any) =>
-            (t.type_name || t.type_code).toLowerCase() === value.toLowerCase()
-        );
-        if (match) {
-            setTypeCode(match.type_code);
-        } else {
-            setTypeCode("");
-        }
-    };
-
-    const handleSelectType = (t: any) => {
-        setTypeSearchTerm(t.type_name || t.type_code);
-        setTypeCode(t.type_code);
-        setShowTypeDropdown(false);
-    };
+    }, [primaryBrandCode, recalledItemCode]);
 
     const handleBrandSearch = (e: any) => {
         const value = e.target.value.toUpperCase();
         setBrandSearchTerm(value);
         setShowBrandDropdown(true);
 
-        const match = brand.find((b: any) =>
+        const match = brands.find((b: any) =>
             (b.brand_name || b.brand_code).toLowerCase() === value.toLowerCase()
+            || b.brand_code.toLowerCase() === value.toLowerCase()
         );
-        if (match) {
-            setBrand(match.brand_code);
-        } else {
-            setBrand("");
-        }
+        setBrandCode(match?.brand_code || "");
     };
 
-    const handleSelectBrand = (b: any) => {
-        setBrandSearchTerm(b.brand_name || b.brand_code);
-        setBrand(b.brand_code);
+    const handleSelectBrand = (brand: any) => {
+        setBrandSearchTerm(brand.brand_name || brand.brand_code);
+        setBrandCode(brand.brand_code);
         setShowBrandDropdown(false);
+    };
+
+    const updateOemMapping = (index: number, patch: Partial<OemMappingDraft>) => {
+        setOemMappings(current => current.map((mapping, mappingIndex) =>
+            mappingIndex === index ? { ...mapping, ...patch } : mapping
+        ));
+    };
+
+    const addOemMapping = () => {
+        setOemMappings(current => [...current, { ...EMPTY_OEM_MAPPING }]);
+    };
+
+    const removeOemMapping = (index: number) => {
+        setOemMappings(current => current.filter((_, mappingIndex) => mappingIndex !== index));
     };
 
     const handleSearchInput = async (e: any) => {
@@ -170,10 +121,14 @@ export default function AddItem() {
         if (val.length > 0) {
             setShowSearchDropdown(true);
             try {
-                const res = await fetch(`http://localhost:5005/api/newItem/search?q=${val}`);
+                const res = await fetch(`http://localhost:5005/api/newItem/search?q=${val}`, {
+                    headers: authHeaders()
+                });
                 const data = await res.json();
                 setSearchResults(data.items || []);
-            } catch (e) { }
+            } catch (error) {
+                console.error("Item search failed:", error);
+            }
         } else {
             setShowSearchDropdown(false);
         }
@@ -189,7 +144,9 @@ export default function AddItem() {
         }
 
         try {
-            const response = await fetch(`http://localhost:5005/api/newItem/recall/${idToRecall}`);
+            const response = await fetch(`http://localhost:5005/api/newItem/recall/${idToRecall}`, {
+                headers: authHeaders()
+            });
             const data = await response.json();
 
             if (!response.ok) {
@@ -198,18 +155,22 @@ export default function AddItem() {
             }
 
             const item = data.item;
-            setGroupCode(item.Group_code || "");
-            setGroupSearchTerm(item.Group_code || "");
-            setTypeCode(item.Type_code || "");
-            setTypeSearchTerm(item.Type_code || "");
-            setBrand(item.brand || "");
-            setBrandSearchTerm(item.brand || "");
+            setBrandCode(item.brand || "");
+            setBrandSearchTerm(item.legacy_brand_name || item.brand || "");
+            const recalledMappings = (item.oemMappings || []).map((mapping: any) => ({
+                brandId: String(mapping.brandId),
+                newBrandName: "",
+                newBrandMode: false,
+                partNumber: mapping.partNumber || ""
+            }));
+            setOemMappings(recalledMappings);
             setRecalledItemCode(item.Item_Code || ""); // Lock code generator
             setItemcode(item.Item_Code || "");
             setProductId(item.Product_ID || "");
             setDiscription(item.Description || "");
             setCost(item.Cost || "");
             setSalePrice(item.sale_price || "");
+            setInitialStock(String(item.stock_quantity ?? 0));
             setDiscount1(item["1st_discount"] || "");
             setDiscount2(item["2st_discount"] || "");
             setDiscount3(item["3st_discount"] || "");
@@ -223,36 +184,40 @@ export default function AddItem() {
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
-        if (!groupCode) {
-            alert("Please select a valid group code from the suggestions.");
-            return;
-        }
-        if (!typeCode) {
-            alert("Please select a valid type code from the suggestions.");
-            return;
-        }
-        if (!Brand) {
+        if (!brandCode) {
             alert("Please select a valid brand from the suggestions.");
             return;
         }
+        if (oemMappings.some(mapping =>
+            (!mapping.brandId && !(mapping.newBrandMode && mapping.newBrandName.trim()))
+            || !mapping.partNumber.trim()
+        )) {
+            alert("Complete the brand and part number for each optional OEM mapping row.");
+            return;
+        }
         const item = {
-            groupCode,
-            typeCode,
-            Brand,
+            Brand: brandCode,
             itemCode,
             productId,
             discription,
             cost,
             salePrice,
+            initialStock,
             discount1,
             discount2,
-            discount3
+            discount3,
+            oemMappings: oemMappings.map(mapping => ({
+                brandId: mapping.brandId || null,
+                brandName: mapping.newBrandName,
+                partNumber: mapping.partNumber
+            }))
         };
         try {
             const response = await fetch("http://localhost:5005/api/newItem", {
                 method: "post",
                 headers: {
-                    "Content-Type": "application/json"
+                    "Content-Type": "application/json",
+                    ...authHeaders()
                 },
                 body: JSON.stringify(item)
             });
@@ -285,18 +250,16 @@ export default function AddItem() {
         }
 
         // Clear all inputs by setting them to an empty string
-        setGroupCode("");
-        setGroupSearchTerm("");
-        setTypeCode("");
-        setTypeSearchTerm("");
-        setBrand("");
+        setBrandCode("");
         setBrandSearchTerm("");
+        setOemMappings([]);
         setItemcode("");
         setProductId("");
         setRecalledItemCode("");
         setDiscription("");
         setCost("");
         setSalePrice("");
+        setInitialStock("0");
         setDiscount1("");
         setDiscount2("");
         setDiscount3("");
@@ -304,17 +267,16 @@ export default function AddItem() {
 
     const handleCancel = () => {
         // Clear all inputs by setting them to an empty string
-        setGroupCode("");
-        setGroupSearchTerm("");
-        setTypeCode("");
-        setTypeSearchTerm("");
-        setBrand("");
+        setBrandCode("");
         setBrandSearchTerm("");
+        setOemMappings([]);
         setItemcode("");
         setProductId("");
+        setRecalledItemCode("");
         setDiscription("");
         setCost("");
         setSalePrice("");
+        setInitialStock("0");
         setDiscount1("");
         setDiscount2("");
         setDiscount3("");
@@ -327,74 +289,6 @@ export default function AddItem() {
 
                 <div className="form-grid">
                     <div className="form-group">
-                        <label>Group Code</label>
-                        <div className="autocomplete-container">
-                            <input
-                                type="text"
-                                className="form-input"
-                                value={groupSearchTerm}
-                                onChange={handleGroupSearch}
-                                onFocus={() => setShowGroupDropdown(true)}
-                                onBlur={() => setTimeout(() => setShowGroupDropdown(false), 200)}
-                                placeholder="Select or type group code"
-                                required
-                            />
-                            {showGroupDropdown && (
-                                <div className="autocomplete-dropdown">
-                                    {Array.isArray(group_code) && group_code
-                                        .filter((g: any) =>
-                                            (g.group_name || g.group_code).toLowerCase().includes(groupSearchTerm.toLowerCase())
-                                        )
-                                        .map((g: any, i) => (
-                                            <div
-                                                key={i}
-                                                className="autocomplete-item"
-                                                onMouseDown={() => handleSelectGroup(g)}
-                                            >
-                                                {g.group_name || g.group_code}
-                                            </div>
-                                        ))
-                                    }
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="form-group">
-                        <label>Type Code</label>
-                        <div className="autocomplete-container">
-                            <input
-                                type="text"
-                                className="form-input"
-                                value={typeSearchTerm}
-                                onChange={handleTypeSearch}
-                                onFocus={() => setShowTypeDropdown(true)}
-                                onBlur={() => setTimeout(() => setShowTypeDropdown(false), 200)}
-                                placeholder="Select or type type code"
-                                required
-                            />
-                            {showTypeDropdown && (
-                                <div className="autocomplete-dropdown">
-                                    {Array.isArray(type_code) && type_code
-                                        .filter((t: any) =>
-                                            (t.type_name || t.type_code).toLowerCase().includes(typeSearchTerm.toLowerCase())
-                                        )
-                                        .map((t: any, i) => (
-                                            <div
-                                                key={i}
-                                                className="autocomplete-item"
-                                                onMouseDown={() => handleSelectType(t)}
-                                            >
-                                                {t.type_name || t.type_code}
-                                            </div>
-                                        ))
-                                    }
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="form-group">
                         <label>Brand</label>
                         <div className="autocomplete-container">
                             <input
@@ -404,25 +298,26 @@ export default function AddItem() {
                                 onChange={handleBrandSearch}
                                 onFocus={() => setShowBrandDropdown(true)}
                                 onBlur={() => setTimeout(() => setShowBrandDropdown(false), 200)}
-                                placeholder="Select or type brand"
+                                placeholder="Select brand"
                                 required
                             />
                             {showBrandDropdown && (
                                 <div className="autocomplete-dropdown">
-                                    {Array.isArray(brand) && brand
-                                        .filter((b: any) =>
-                                            (b.brand_name || b.brand_code).toLowerCase().includes(brandSearchTerm.toLowerCase())
+                                    {brands
+                                        .filter((brand: any) =>
+                                            (brand.brand_name || brand.brand_code)
+                                                .toLowerCase()
+                                                .includes(brandSearchTerm.toLowerCase())
                                         )
-                                        .map((b: any, i) => (
+                                        .map((brand: any) => (
                                             <div
-                                                key={i}
+                                                key={brand.id}
                                                 className="autocomplete-item"
-                                                onMouseDown={() => handleSelectBrand(b)}
+                                                onMouseDown={() => handleSelectBrand(brand)}
                                             >
-                                                {b.brand_name || b.brand_code}
+                                                {brand.brand_name || brand.brand_code}
                                             </div>
-                                        ))
-                                    }
+                                        ))}
                                 </div>
                             )}
                         </div>
@@ -453,7 +348,6 @@ export default function AddItem() {
                                 onChange={handleSearchInput}
                                 onFocus={() => { if (productId) setShowSearchDropdown(true); }}
                                 onBlur={() => setTimeout(() => setShowSearchDropdown(false), 200)}
-                                required
                             />
                             {showSearchDropdown && searchResults.length > 0 && (
                                 <div className="autocomplete-dropdown" style={{ top: '100%', position: 'absolute', width: '100%', zIndex: 20 }}>
@@ -493,6 +387,20 @@ export default function AddItem() {
                 </div>
 
                 <div className="form-grid">
+                    <div className="form-group">
+                        <label>{recalledItemCode ? "Current Stock (not changed here)" : "Initial Stock Quantity"}</label>
+                        <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            className="form-input"
+                            placeholder="0"
+                            value={initialStock}
+                            onChange={(e) => setInitialStock(e.target.value)}
+                            readOnly={Boolean(recalledItemCode)}
+                            required
+                        />
+                    </div>
                     {hasCostAccess && (
                         <div className="form-group">
                             <label>Cost</label>
@@ -531,6 +439,7 @@ export default function AddItem() {
                                 placeholder="0.00"
                                 value={discount1}
                                 onChange={(e) => setDiscount1(e.target.value)}
+                                disabled={!canModifyDiscounts}
                             />
                         </div>
 
@@ -542,6 +451,7 @@ export default function AddItem() {
                                 placeholder="0.00"
                                 value={discount2}
                                 onChange={(e) => setDiscount2(e.target.value)}
+                                disabled={!canModifyDiscounts}
                             />
                         </div>
 
@@ -553,10 +463,87 @@ export default function AddItem() {
                                 placeholder="0.00"
                                 value={discount3}
                                 onChange={(e) => setDiscount3(e.target.value)}
+                                disabled={!canModifyDiscounts}
                             />
                         </div>
                     </div>
                 </div>
+
+                <section className="discount-section">
+                    <h3>Optional OEM Brand / Part Numbers</h3>
+                    <div className="table-responsive" style={{ overflowX: "auto" }}>
+                        <table className="custom-table" style={{ minWidth: 520 }}>
+                            <thead>
+                                <tr style={{ backgroundColor: "#08b9d1", color: "#0f172a" }}>
+                                    <th>OEM/Brand</th>
+                                    <th>Part No</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {oemMappings.map((mapping, index) => (
+                                    <tr key={index}>
+                                        <td>
+                                            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                                                <select
+                                                    className="form-input"
+                                                    value={mapping.brandId || (mapping.newBrandMode ? "__new__" : "")}
+                                                    onChange={(event) => {
+                                                        const value = event.target.value;
+                                                        updateOemMapping(index, {
+                                                            brandId: value && value !== "__new__" ? value : "",
+                                                            newBrandName: value === "__new__" ? mapping.newBrandName : "",
+                                                            newBrandMode: value === "__new__"
+                                                        });
+                                                    }}
+                                                >
+                                                    <option value="">Select brand</option>
+                                                    {brands.map((brandOption: any) => (
+                                                        <option key={brandOption.id} value={String(brandOption.id)}>
+                                                            {brandOption.brand_name || brandOption.brand_code}
+                                                        </option>
+                                                    ))}
+                                                    <option value="__new__">Add a new brand</option>
+                                                </select>
+                                                {oemMappings.length > 1 && (
+                                                    <button
+                                                        type="button"
+                                                        className="btn-secondary"
+                                                        onClick={() => removeOemMapping(index)}
+                                                    >
+                                                        Remove
+                                                    </button>
+                                                )}
+                                            </div>
+                                            {mapping.newBrandMode && (
+                                                <input
+                                                    type="text"
+                                                    className="form-input"
+                                                    placeholder="New brand / OEM name"
+                                                    value={mapping.newBrandName}
+                                                    onChange={(event) => updateOemMapping(index, { newBrandName: event.target.value })}
+                                                    required
+                                                />
+                                            )}
+                                        </td>
+                                        <td>
+                                            <input
+                                                type="text"
+                                                className="form-input"
+                                                placeholder="Part No"
+                                                value={mapping.partNumber}
+                                                onChange={(event) => updateOemMapping(index, { partNumber: event.target.value })}
+                                                required
+                                            />
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    <button type="button" className="btn-secondary" onClick={addOemMapping}>
+                        + Add OEM Brand / Part No.
+                    </button>
+                </section>
 
                 <div className="form-actions">
                     <button type="button" className="btn-secondary" onClick={handleCancel}>Cancel</button>

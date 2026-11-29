@@ -1,5 +1,6 @@
 import express from "express";
 import db from "../dataBase.js";
+import { hasUserAccess } from "../authMiddleware.js";
 const router = express.Router();
 const promiseDb = db.promise();
 
@@ -73,7 +74,7 @@ router.post("/next-customer-code", (req, res) => {
     });
 });
 
-router.post("/", (req, res) => {
+router.post("/", async (req, res) => {
     console.log("Customer data", req.body);
     const data = req.body;
 
@@ -86,10 +87,20 @@ router.post("/", (req, res) => {
     const discount_tier = data.discountTier || 'None';
     const is_active = data.isActive === false ? false : true;
     const default_payment_type = data.paymentType || 'Cash';
-    const credit_limit = parseFloat(data.creditLimit) || 0;
-    const credit_period = parseInt(data.creditPeriod) || 0;
+    let credit_limit = parseFloat(data.creditLimit) || 0;
+    let credit_period = parseInt(data.creditPeriod) || 0;
 
-    const query = `
+    try {
+        if (!hasUserAccess(req.user, 'credit_limit_auth')) {
+            const [existingCustomers] = await promiseDb.query(
+                "SELECT credit_limit, credit_period FROM customers WHERE customer_code = ?",
+                [customer_code]
+            );
+            credit_limit = existingCustomers[0]?.credit_limit ?? 0;
+            credit_period = existingCustomers[0]?.credit_period ?? 0;
+        }
+
+        const query = `
         INSERT INTO customers 
         (customer_code, customer_name, contact_number, email, address, discount_tier, is_active, default_payment_type, credit_limit, credit_period)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -105,23 +116,23 @@ router.post("/", (req, res) => {
         credit_period = VALUES(credit_period)
     `;
 
-    const values = [
-        customer_code, customer_name, contact_number, email, address, discount_tier, is_active, default_payment_type, credit_limit, credit_period
-    ];
+        const values = [
+            customer_code, customer_name, contact_number, email, address, discount_tier,
+            is_active, default_payment_type, credit_limit, credit_period
+        ];
 
-    db.query(query, values, (err, result) => {
-        if (err) {
-            console.error("Database error while inserting customer:", err);
-            if (err.code === 'ER_DUP_ENTRY') {
-                return res.status(409).json({
-                    success: false,
-                    message: "Customer Code already taken. Please use a unique code."
-                });
-            }
-            return res.status(500).json({ success: false, message: "Database error", detail: err.message });
-        }
+        await promiseDb.query(query, values);
         res.json({ success: true, message: "Customer added to database perfectly!" });
-    });
+    } catch (err) {
+        console.error("Database error while saving customer:", err);
+        if (err.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({
+                success: false,
+                message: "Customer Code already taken. Please use a unique code."
+            });
+        }
+        res.status(500).json({ success: false, message: "Database error", detail: err.message });
+    }
 });
 
 // Heavy-duty Ledger Endpoint
@@ -130,7 +141,7 @@ router.get("/:id/inquiry", async (req, res) => {
     const connection = await promiseDb.getConnection();
     try {
         const [invoices] = await connection.query(`
-            SELECT id, invoice_number, invoice_date as date, grand_total, amount_paid, (grand_total - amount_paid) as balance, status, rejection_reason, shipping_method, courier_name, shipping_status
+            SELECT id, invoice_number, invoice_date as date, grand_total, amount_paid, (grand_total - amount_paid) as balance, status, rejection_reason, shipping_method, shipping_remarks, shipping_status
             FROM sales_invoices 
             WHERE customer_id = ? 
             ORDER BY invoice_date DESC

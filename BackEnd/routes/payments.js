@@ -17,9 +17,10 @@ router.post("/", async (req, res) => {
 
         // 1. Insert Payment Record
         const [pResult] = await connection.query(`
-            INSERT INTO customer_payments (customer_id, payment_method, amount, cheque_number, cheque_bank, cheque_date, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
-        `, [customerId, paymentMethod, amount, chequeNumber || null, chequeBank || null, chequeDate || null, initialStatus]);
+            INSERT INTO customer_payments
+                (customer_id, payment_method, amount, cheque_number, cheque_bank, cheque_date, status, created_at, settled_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), IF(? = 'CLEARED', NOW(), NULL))
+        `, [customerId, paymentMethod, amount, chequeNumber || null, chequeBank || null, chequeDate || null, initialStatus, initialStatus]);
 
         const paymentId = pResult.insertId;
 
@@ -118,7 +119,10 @@ router.put("/cheques/:id/status", async (req, res) => {
         // If BOUNCED -> No DB math needed on Invoices because they were never credited to begin with.
 
         // Finalize status
-        await connection.query("UPDATE customer_payments SET status = ? WHERE id = ?", [newStatus, paymentId]);
+        await connection.query(
+            "UPDATE customer_payments SET status = ?, settled_at = IF(? = 'CLEARED', NOW(), NULL) WHERE id = ?",
+            [newStatus, newStatus, paymentId]
+        );
 
         await connection.commit();
         res.json({ success: true, message: `Cheque securely marked as ${newStatus}` });

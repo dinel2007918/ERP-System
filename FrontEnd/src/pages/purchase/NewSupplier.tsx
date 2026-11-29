@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
+import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
 export default function NewSupplier() {
+    const [canAuthorizeCreditLimit] = useState(() => hasAccess(getSessionUser(), "credit_limit_auth"));
     const [supplierCode, setSupplierCode] = useState("");
     const [supplierName, setSupplierName] = useState("");
     const [contactNumber, setContactNumber] = useState("");
@@ -21,7 +23,9 @@ export default function NewSupplier() {
         const fetchSuppliers = async () => {
             if (supplierSearch.length > 1) {
                 try {
-                    const res = await fetch(`http://localhost:5005/api/suppliers/search?q=${supplierSearch}`);
+                    const res = await fetch(`http://localhost:5005/api/suppliers/search?q=${supplierSearch}`, {
+                        headers: authHeaders()
+                    });
                     const data = await res.json();
                     if (Array.isArray(data)) {
                         setSupplierResults(data);
@@ -83,7 +87,7 @@ export default function NewSupplier() {
         try {
             const res = await fetch("http://localhost:5005/api/suppliers", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify(payload)
             });
             const data = await res.json();
@@ -205,6 +209,7 @@ export default function NewSupplier() {
                                     placeholder="Enter Maximum Credit Limit"
                                     value={creditLimit}
                                     onChange={(e) => setCreditLimit(e.target.value)}
+                                    disabled={!canAuthorizeCreditLimit}
                                 />
                             </div>
                             <div className="form-group">
@@ -215,6 +220,7 @@ export default function NewSupplier() {
                                     placeholder="Number of Days (E.g. 30)"
                                     value={creditPeriod}
                                     onChange={(e) => setCreditPeriod(e.target.value)}
+                                    disabled={!canAuthorizeCreditLimit}
                                 />
                             </div>
                         </>

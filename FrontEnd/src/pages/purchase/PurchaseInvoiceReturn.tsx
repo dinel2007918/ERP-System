@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
+import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
 export default function PurchaseInvoiceReturn() {
+    const canAccessCosts = hasAccess(getSessionUser(), "cost_price_access");
     const [supplierSearch, setSupplierSearch] = useState("");
     const [supplierResults, setSupplierResults] = useState<any[]>([]);
     const [selectedSupplier, setSelectedSupplier] = useState<any>(null);
@@ -19,7 +21,9 @@ export default function PurchaseInvoiceReturn() {
     const loadInvoice = async () => {
         if (!originalInvoiceNumber) return;
         try {
-            const res = await fetch(`http://localhost:5005/api/purchase-returns/load-invoice/${originalInvoiceNumber}`);
+            const res = await fetch(`http://localhost:5005/api/purchase-returns/load-invoice/${originalInvoiceNumber}`, {
+                headers: authHeaders()
+            });
             const data = await res.json();
             if (data.success) {
                 setSelectedSupplier(data.supplier);
@@ -40,7 +44,9 @@ export default function PurchaseInvoiceReturn() {
         const fetchSuppliers = async () => {
             if (supplierSearch.length > 1) {
                 try {
-                    const res = await fetch(`http://localhost:5005/api/suppliers/search?q=${supplierSearch}`);
+                    const res = await fetch(`http://localhost:5005/api/suppliers/search?q=${supplierSearch}`, {
+                        headers: authHeaders()
+                    });
                     const data = await res.json();
                     if (Array.isArray(data)) {
                         setSupplierResults(data);
@@ -62,7 +68,9 @@ export default function PurchaseInvoiceReturn() {
         const fetchItems = async () => {
             if (itemSearch.trim().length > 1) {
                 try {
-                    const res = await fetch(`http://localhost:5005/api/newItem/search?q=${itemSearch}`);
+                    const res = await fetch(`http://localhost:5005/api/newItem/search?q=${itemSearch}`, {
+                        headers: authHeaders()
+                    });
                     const data = await res.json();
                     if (data && Array.isArray(data.items)) {
                         setItemResults(data.items);
@@ -119,12 +127,16 @@ export default function PurchaseInvoiceReturn() {
             totalAmount: calculateTotal()
         };
 
+        if (!canAccessCosts) {
+            return <div className="form-container">Cost Price Access is required to process purchase returns.</div>;
+        }
+
         if (!window.confirm("WARNING: Completing this Return will generate a Debit Note and PHYSICALLY DEDUCT the items from your inventory stock. Proceed?")) return;
 
         try {
             const res = await fetch(`http://localhost:5005/api/purchase-returns`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...authHeaders() },
                 body: JSON.stringify(payload)
             });
             const data = await res.json();

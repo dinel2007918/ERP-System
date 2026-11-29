@@ -1,11 +1,12 @@
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 import Dashboard from "./pages/Dashboard";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 // products
 import NewItem from "./pages/products/NewItem";
 import ItemInquiry from "./pages/products/ItemInquiry";
+import SearchProduct from "./pages/products/SearchProduct";
 import OpenStock from "./pages/products/OpenStock";
 import OEM from "./pages/products/OEM";
 
@@ -52,6 +53,7 @@ const pageTitles: Record<string, string> = {
     "dashboard": "Dashboard",
     "new-item": "New Item",
     "item-inquiry": "Item Inquiry",
+    "search-product": "Search Product",
     "open-stock": "Open Stock",
     "OEM": "OEM",
     "sales-order": "Sales Order",
@@ -83,7 +85,12 @@ const pageTitles: Record<string, string> = {
 function App() {
     const [page, setPage] = useState("dashboard");
     const [passData, setPassData] = useState<any>(null); // For passing conversion data like Sales Order ID to Invoice
-    const [authToken, setAuthToken] = useState<string | null>(localStorage.getItem("erp_session"));
+    const [authToken, setAuthToken] = useState<string | null>(null);
+
+    useEffect(() => {
+        localStorage.removeItem("erp_session");
+        localStorage.removeItem("erp_user");
+    }, []);
 
     const handleLogout = async () => {
         try {
@@ -115,6 +122,7 @@ function App() {
                     {/* products */}
                     {page === "new-item" && <NewItem />}
                     {page === "item-inquiry" && <ItemInquiry />}
+                    {page === "search-product" && <SearchProduct />}
                     {page === "open-stock" && <OpenStock />}
                     {page === "OEM" && <OEM />}
 

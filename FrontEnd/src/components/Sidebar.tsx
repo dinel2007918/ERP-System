@@ -15,6 +15,7 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
     let userPrivileges: string[] = [];
     let hasDashboardAccess = false;
     let hasInvoicePostAccess = false;
+    let isAdmin = false;
     try {
         const userStr = localStorage.getItem("erp_user");
         if (userStr) {
@@ -22,12 +23,14 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
             userPrivileges = userObj.privileges || [];
             hasDashboardAccess = !!userObj.dashboard_access;
             hasInvoicePostAccess = !!userObj.invoice_post_access;
+            isAdmin = userObj.is_admin === true;
         }
     } catch (e) { }
 
     const hasPriv = (priv: string) => userPrivileges.includes(priv);
 
     const canAccess = (priv: string) => hasPriv(priv);
+    const canSearchProducts = canAccess("search-product") || canAccess("item-inquiry");
 
     // Check if any granular keys in the block are authorized 
     const checkBlock = (keys: string[]) => keys.some(k => hasPriv(k));
@@ -39,13 +42,14 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
                 <button onClick={() => setPage("dashboard")}>dashboard</button>
             )}
 
-            {checkBlock(["new-item", "item-inquiry", "open-stock", "OEM"]) && (
+            {checkBlock(["new-item", "item-inquiry", "search-product", "open-stock", "OEM"]) && (
                 <>
                     <button onClick={() => toggleMenu("products")}>products{openMenu === "products" ? "▲" : "▼"}</button>
                     {openMenu === "products" && (
                         <div className="submenu">
                             {canAccess("new-item") && <button onClick={() => setPage("new-item")}>New Item</button>}
                             {canAccess("item-inquiry") && <button onClick={() => setPage("item-inquiry")}>Item Inquiry</button>}
+                            {canSearchProducts && <button onClick={() => setPage("search-product")}>Search Product</button>}
                             {canAccess("open-stock") && <button onClick={() => setPage("open-stock")}>Open Stock</button>}
                             {canAccess("OEM") && <button onClick={() => setPage("OEM")}>OEM</button>}
                         </div>
@@ -105,7 +109,7 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
                 </>
             )}
 
-            {checkBlock(["new-user", "user-access"]) && (
+            {isAdmin && checkBlock(["new-user", "user-access"]) && (
                 <>
                     <button onClick={() => toggleMenu("users")}>users{openMenu === "users" ? "▲" : "▼"}</button>
                     {openMenu === "users" && (

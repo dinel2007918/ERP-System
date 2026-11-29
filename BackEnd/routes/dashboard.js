@@ -1,9 +1,14 @@
 import express from "express";
 import promiseDb from "../dataBase.js";
+import { hasUserAccess } from "../authMiddleware.js";
 
 const router = express.Router();
 
 router.get("/stats", async (req, res) => {
+    if (!hasUserAccess(req.user, "dashboard_access")) {
+        return res.status(403).json({ success: false, message: "Dashboard access is required." });
+    }
+
     let connection;
     try {
         connection = promiseDb.promise ? await promiseDb.promise().getConnection() : promiseDb;

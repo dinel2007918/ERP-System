@@ -29,7 +29,7 @@ export default function ToShip() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     shippingMethod: invoice.shipping_method,
-                    courierName: invoice.courier_name,
+                    shippingRemarks: invoice.shipping_remarks,
                     shippingStatus: "SHIPPED"
                 })
             });
@@ -64,7 +64,7 @@ export default function ToShip() {
                                 <th>Customer</th>
                                 <th style={{ textAlign: "right" }}>Total</th>
                                 <th>Shipping Method</th>
-                                <th>Courier / Provider</th>
+                                <th>Remarks (optional)</th>
                                 <th>Action</th>
                             </tr>
                         </thead>
@@ -82,18 +82,17 @@ export default function ToShip() {
                                             onChange={event => setInvoices(current => current.map(item => item.id === invoice.id ? { ...item, shipping_method: event.target.value } : item))}
                                         >
                                             <option value="">Select method</option>
-                                            <option value="Courier">Courier</option>
                                             <option value="Company Delivery">Company Delivery</option>
-                                            <option value="Customer Pickup">Customer Pickup</option>
+                                            <option value="Courier">Courier</option>
                                             <option value="Other">Other</option>
                                         </select>
                                     </td>
                                     <td>
                                         <input
                                             className="form-input"
-                                            value={invoice.courier_name || ""}
-                                            onChange={event => setInvoices(current => current.map(item => item.id === invoice.id ? { ...item, courier_name: event.target.value } : item))}
-                                            placeholder="Courier / provider"
+                                            value={invoice.shipping_remarks || ""}
+                                            onChange={event => setInvoices(current => current.map(item => item.id === invoice.id ? { ...item, shipping_remarks: event.target.value } : item))}
+                                            placeholder="Optional remarks"
                                         />
                                     </td>
                                     <td>

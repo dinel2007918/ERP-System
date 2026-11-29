@@ -1,9 +1,14 @@
 import express from 'express';
 import promiseDb from '../dataBase.js';
+import { hasUserAccess } from '../authMiddleware.js';
 
 const router = express.Router();
 
 router.get("/load-invoice/:poNumber", async (req, res) => {
+    if (!hasUserAccess(req.user, 'cost_price_access')) {
+        return res.status(403).json({ success: false, message: "Cost Price Access is required to load purchase returns." });
+    }
+
     const { poNumber } = req.params;
     const connection = promiseDb.promise ? await promiseDb.promise().getConnection() : promiseDb;
 
@@ -56,6 +61,10 @@ router.get("/load-invoice/:poNumber", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
+    if (!hasUserAccess(req.user, 'cost_price_access')) {
+        return res.status(403).json({ success: false, message: "Cost Price Access is required to process purchase returns." });
+    }
+
     const { supplierId, originalInvoiceNumber, returnType, items, totalAmount } = req.body;
 
     if (!supplierId || !items || items.length === 0) {

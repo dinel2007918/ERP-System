@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
+import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
 export default function PurchaseInvoice() {
+    const canAccessCosts = hasAccess(getSessionUser(), "cost_price_access");
+    const canModifyDiscounts = hasAccess(getSessionUser(), "max_disc_modify");
     const [invoiceNumber, setInvoiceNumber] = useState("");
     const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
 
@@ -27,7 +30,9 @@ export default function PurchaseInvoice() {
     useEffect(() => {
         const dly = setTimeout(() => {
             if (supplierSearch.trim().length > 1 && !selectedSupplier) {
-                fetch(`http://localhost:5005/api/purchase-invoices/suppliers/search?q=${supplierSearch}`)
+                fetch(`http://localhost:5005/api/purchase-invoices/suppliers/search?q=${supplierSearch}`, {
+                    headers: authHeaders()
+                })
                     .then(res => res.json())
                     .then(data => {
                         if (Array.isArray(data)) {
@@ -46,7 +51,9 @@ export default function PurchaseInvoice() {
     useEffect(() => {
         const dly = setTimeout(() => {
             if (itemSearch.trim().length > 1) {
-                fetch(`http://localhost:5005/api/newItem/search?q=${itemSearch}`)
+                fetch(`http://localhost:5005/api/newItem/search?q=${itemSearch}`, {
+                    headers: authHeaders()
+                })
                     .then(res => res.json())
                     .then(data => {
                         if (data && Array.isArray(data.items)) {
@@ -120,12 +127,16 @@ export default function PurchaseInvoice() {
             items: cart
         };
 
+        if (!canAccessCosts) {
+            return <div className="form-container">Cost Price Access is required to create purchase invoices.</div>;
+        }
+
         if (!window.confirm("WARNING: Creating this Purchase Invoice will permanently overwrite the global Cost, Sale Price, and Discounts for all selected items. Proceed?")) return;
 
         try {
             const res = await fetch("http://localhost:5005/api/purchase-invoices", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify(payload)
             });
             const data = await res.json();
@@ -241,9 +252,9 @@ export default function PurchaseInvoice() {
                                 <td>
                                     <input type="number" className="form-input" style={{ padding: '2px', height: '24px', fontSize: '11px' }} value={item.newSalePrice} onChange={e => updateCartItem(item.id, 'newSalePrice', e.target.value)} />
                                 </td>
-                                <td><input type="number" className="form-input" style={{ padding: '2px', height: '24px', fontSize: '11px' }} value={item.discount1} onChange={e => updateCartItem(item.id, 'discount1', e.target.value)} /></td>
-                                <td><input type="number" className="form-input" style={{ padding: '2px', height: '24px', fontSize: '11px' }} value={item.discount2} onChange={e => updateCartItem(item.id, 'discount2', e.target.value)} /></td>
-                                <td><input type="number" className="form-input" style={{ padding: '2px', height: '24px', fontSize: '11px' }} value={item.discount3} onChange={e => updateCartItem(item.id, 'discount3', e.target.value)} /></td>
+                                <td><input type="number" className="form-input" style={{ padding: '2px', height: '24px', fontSize: '11px' }} value={item.discount1} onChange={e => updateCartItem(item.id, 'discount1', e.target.value)} disabled={!canModifyDiscounts} /></td>
+                                <td><input type="number" className="form-input" style={{ padding: '2px', height: '24px', fontSize: '11px' }} value={item.discount2} onChange={e => updateCartItem(item.id, 'discount2', e.target.value)} disabled={!canModifyDiscounts} /></td>
+                                <td><input type="number" className="form-input" style={{ padding: '2px', height: '24px', fontSize: '11px' }} value={item.discount3} onChange={e => updateCartItem(item.id, 'discount3', e.target.value)} disabled={!canModifyDiscounts} /></td>
                                 <td><input type="number" className="form-input" style={{ padding: '2px', height: '24px', fontWeight: 'bold', fontSize: '11px' }} value={item.quantity} onChange={e => updateCartItem(item.id, 'quantity', e.target.value)} /></td>
                                 <td style={{ textAlign: 'right', fontWeight: 'bold', fontSize: '12px' }}>
                                     {(parseFloat(item.quantity || 0) * parseFloat(item.newCost || 0)).toFixed(2)}

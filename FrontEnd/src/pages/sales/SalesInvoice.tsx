@@ -8,8 +8,9 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
     const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
     const [poNumber, setPoNumber] = useState("");
     const [note, setNote] = useState("");
-    const [shippingMethod, setShippingMethod] = useState("");
-    const [courierName, setCourierName] = useState("");
+    const [shippingMethod, setShippingMethod] = useState("Company Delivery");
+    const [shippingStatus, setShippingStatus] = useState<"TO_SHIP" | "SHIPPED">("TO_SHIP");
+    const [shippingRemarks, setShippingRemarks] = useState("");
 
     const [sourceOrder, setSourceOrder] = useState<any>(null);
     const [isConverting, setIsConverting] = useState(false);
@@ -233,6 +234,9 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
         if (orderItems.some(item => !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0)) {
             return alert("Enter a quantity greater than zero for every invoice item.");
         }
+        if (shippingStatus === "SHIPPED" && !shippingMethod) {
+            return alert("Select a shipping method before marking the invoice shipped.");
+        }
 
         const isDraft = mode === 'order';
 
@@ -247,8 +251,9 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
             grandTotal,
             amountPaid: parseFloat(amountPaid) || 0,
             paymentMethod,
-            shippingMethod,
-            courierName,
+            shippingMethod: shippingStatus === "SHIPPED" ? shippingMethod : null,
+            shippingStatus,
+            shippingRemarks: shippingStatus === "SHIPPED" ? shippingRemarks : null,
             status: isDraft ? 'DRAFT' : 'POSTED',
             items: orderItems.map(item => ({ ...item, quantity: Number(item.quantity) }))
         };
@@ -272,6 +277,9 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
                         setNote("");
                         setOrderItems([]);
                         setAmountPaid("");
+                        setShippingMethod("Company Delivery");
+                        setShippingStatus("TO_SHIP");
+                        setShippingRemarks("");
                         setSourceOrder(null);
                     }
                 } else {
@@ -371,19 +379,34 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
                                 <input type="text" className="form-input" value={note} onChange={e => setNote(e.target.value)} />
                             </div>
                             <div>
-                                <label>Shipping Method</label>
-                                <select className="form-input" value={shippingMethod} onChange={e => setShippingMethod(e.target.value)}>
-                                    <option value="">Select shipping method</option>
-                                    <option value="Courier">Courier</option>
-                                    <option value="Company Delivery">Company Delivery</option>
-                                    <option value="Customer Pickup">Customer Pickup</option>
-                                    <option value="Other">Other</option>
+                                <label>Shipping Status</label>
+                                <select className="form-input" value={shippingStatus} onChange={e => setShippingStatus(e.target.value as "TO_SHIP" | "SHIPPED")}>
+                                    <option value="TO_SHIP">To Ship</option>
+                                    <option value="SHIPPED">Shipped</option>
                                 </select>
                             </div>
-                            <div>
-                                <label>Courier / Delivery Provider</label>
-                                <input type="text" className="form-input" value={courierName} onChange={e => setCourierName(e.target.value)} placeholder="Courier or delivery provider" />
-                            </div>
+                            {shippingStatus === "SHIPPED" && (
+                                <>
+                                    <div>
+                                        <label>Shipping Method</label>
+                                        <select className="form-input" value={shippingMethod} onChange={e => setShippingMethod(e.target.value)}>
+                                            <option value="Company Delivery">Company Delivery</option>
+                                            <option value="Courier">Courier</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label>Remarks (optional)</label>
+                                        <input
+                                            type="text"
+                                            className="form-input"
+                                            value={shippingRemarks}
+                                            onChange={e => setShippingRemarks(e.target.value)}
+                                            placeholder="Remarks"
+                                        />
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>

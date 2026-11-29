@@ -13,8 +13,7 @@ function UserGrid({ users, onEditUser }: { users: any[], onEditUser: (u: any) =>
                         <th>UserName</th>
                         <th>Email</th>
                         <th>Credit Limit Auth</th>
-                        <th>Modify Credit Limit</th>
-                        <th>Modify Disc</th>
+                        <th>Discount Modify</th>
                         <th>Role</th>
                         <th>Action</th>
                     </tr>
@@ -25,7 +24,6 @@ function UserGrid({ users, onEditUser }: { users: any[], onEditUser: (u: any) =>
                             <td>{u.username}</td>
                             <td>{u.email || 'null'}</td>
                             <td>{u.credit_limit_auth ? 'Yes' : 'No'}</td>
-                            <td>{u.credit_limit_modify ? 'Yes' : 'No'}</td>
                             <td>{u.max_disc_modify ? 'Yes' : 'No'}</td>
                             <td>{u.role_name}</td>
                             <td>
@@ -83,7 +81,7 @@ function UserRegistration({ roles, selectedUser, onSave, onCancel }: { roles: an
                 </div>
                 <div className="form-group">
                     <label>Password</label>
-                    <input type="password" value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} placeholder={selectedUser ? "Leave blank to keep current" : "Password"} />
+                    <input type="password" minLength={4} value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} placeholder={selectedUser ? "Leave blank to keep current" : "At least 4 characters"} />
                 </div>
                 <div className="form-group">
                     <label>Login Time</label>
@@ -107,6 +105,7 @@ const PRIVILEGE_CATEGORIES = {
     "Products": [
         { id: "new-item", name: "New Item" },
         { id: "item-inquiry", name: "Item Inquiry" },
+        { id: "search-product", name: "Search Product" },
         { id: "open-stock", name: "Open Stock" },
         { id: "OEM", name: "OEM" }
     ],
@@ -146,9 +145,9 @@ const PRIVILEGE_CATEGORIES = {
 
 function UserPrivileges({ selectedUser, onSave, onCancel }: { selectedUser: any, onSave: (data: any) => void, onCancel: () => void }) {
     const [access, setAccess] = useState<any>({
-        credit_limit_auth: false, credit_limit_modify: false, max_disc_modify: false,
+        credit_limit_auth: false, max_disc_modify: false,
         all_location_access: false, authority: false, cost_price_access: false,
-        profit_margin_access: false, price_modify: false, privileges: []
+        price_modify: false, privileges: []
     });
     const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
 
@@ -156,12 +155,10 @@ function UserPrivileges({ selectedUser, onSave, onCancel }: { selectedUser: any,
         if (selectedUser) {
             setAccess({
                 credit_limit_auth: selectedUser.credit_limit_auth,
-                credit_limit_modify: selectedUser.credit_limit_modify,
                 max_disc_modify: selectedUser.max_disc_modify,
                 all_location_access: selectedUser.all_location_access,
                 authority: selectedUser.authority,
                 cost_price_access: selectedUser.cost_price_access,
-                profit_margin_access: selectedUser.profit_margin_access,
                 price_modify: selectedUser.price_modify,
                 dashboard_access: selectedUser.dashboard_access,
                 invoice_post_access: selectedUser.invoice_post_access,
@@ -190,16 +187,14 @@ function UserPrivileges({ selectedUser, onSave, onCancel }: { selectedUser: any,
         <div className="tab-section">
             <h3 className="section-title">Modify Privileges for: {selectedUser.username}</h3>
             <div className="checkbox-grid">
-                <label><input type="checkbox" checked={access.credit_limit_auth} onChange={e => setAccess({ ...access, credit_limit_auth: e.target.checked })} /> Credit Limit Authorize</label>
-                <label><input type="checkbox" checked={access.credit_limit_modify} onChange={e => setAccess({ ...access, credit_limit_modify: e.target.checked })} /> Credit Limit Modify</label>
-                <label><input type="checkbox" checked={access.max_disc_modify} onChange={e => setAccess({ ...access, max_disc_modify: e.target.checked })} /> Max Discount Modify</label>
-                <label><input type="checkbox" checked={access.all_location_access} onChange={e => setAccess({ ...access, all_location_access: e.target.checked })} /> All Location Access</label>
-                <label><input type="checkbox" checked={access.authority} onChange={e => setAccess({ ...access, authority: e.target.checked })} /> Authority</label>
-                <label><input type="checkbox" checked={access.cost_price_access} onChange={e => setAccess({ ...access, cost_price_access: e.target.checked })} /> Cost Price Access</label>
-                <label><input type="checkbox" checked={access.profit_margin_access} onChange={e => setAccess({ ...access, profit_margin_access: e.target.checked })} /> Profit Margin Access</label>
-                <label><input type="checkbox" checked={access.price_modify} onChange={e => setAccess({ ...access, price_modify: e.target.checked })} /> Price Modify</label>
-                <label><input type="checkbox" checked={access.dashboard_access} onChange={e => setAccess({ ...access, dashboard_access: e.target.checked })} /> Dashboard Access (Phase 7)</label>
-                <label><input type="checkbox" checked={access.invoice_post_access} onChange={e => setAccess({ ...access, invoice_post_access: e.target.checked })} /> Post Sales Invoices / Approve Pending Invoices</label>
+                <label><input type="checkbox" checked={!!access.credit_limit_auth} onChange={e => setAccess({ ...access, credit_limit_auth: e.target.checked })} /> Credit Limit Authorize</label>
+                <label><input type="checkbox" checked={!!access.max_disc_modify} onChange={e => setAccess({ ...access, max_disc_modify: e.target.checked })} /> Discount Modify</label>
+                <label><input type="checkbox" checked={!!access.all_location_access} onChange={e => setAccess({ ...access, all_location_access: e.target.checked })} /> All Location Access</label>
+                <label><input type="checkbox" checked={!!access.authority} onChange={e => setAccess({ ...access, authority: e.target.checked })} /> Authority</label>
+                <label><input type="checkbox" checked={!!access.cost_price_access} onChange={e => setAccess({ ...access, cost_price_access: e.target.checked })} /> Cost Price Access</label>
+                <label><input type="checkbox" checked={!!access.price_modify} onChange={e => setAccess({ ...access, price_modify: e.target.checked })} /> Price Modify</label>
+                <label><input type="checkbox" checked={!!access.dashboard_access} onChange={e => setAccess({ ...access, dashboard_access: e.target.checked })} /> Dashboard Access (Phase 7)</label>
+                <label><input type="checkbox" checked={!!access.invoice_post_access} onChange={e => setAccess({ ...access, invoice_post_access: e.target.checked })} /> Post Sales Invoices / Approve Pending Invoices</label>
             </div>
 
             <h4 style={{ marginTop: '30px', color: '#1e293b' }}>Granular Page-Level Privileges Tree</h4>

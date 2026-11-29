@@ -1,8 +1,11 @@
 import { useState, useEffect } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { getSessionUser, hasAccess } from "../access";
 import "./Dashboard.css";
 
 function Dashboard() {
+    const hasDashboardAccess = hasAccess(getSessionUser(), "dashboard_access");
+    const [dashboardAccessAllowed, setDashboardAccessAllowed] = useState(hasDashboardAccess);
     const [metrics, setMetrics] = useState({
         dailySales: 0,
         dailyPurchases: 0,
@@ -13,6 +16,8 @@ function Dashboard() {
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
+        if (!hasDashboardAccess) return;
+
         const fetchDashboard = async () => {
             try {
                 const token = localStorage.getItem("erp_session");
@@ -21,6 +26,10 @@ function Dashboard() {
                 const res = await fetch("http://localhost:5005/api/dashboard/stats", {
                     headers: { "Authorization": `Bearer ${token}` }
                 });
+                if (res.status === 403) {
+                    setDashboardAccessAllowed(false);
+                    return;
+                }
                 const data = await res.json();
 
                 if (data.success) {
@@ -35,11 +44,15 @@ function Dashboard() {
         };
 
         fetchDashboard();
-    }, []);
+    }, [hasDashboardAccess]);
 
     const formatCurrency = (val: number) => {
         return val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     };
+
+    if (!hasDashboardAccess || !dashboardAccessAllowed) {
+        return <div className="dashboard-container dashboard-empty" aria-label="Dashboard" />;
+    }
 
     if (isLoading) {
         return <div className="dashboard-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}><h2>Loading Dashboard...</h2></div>;
