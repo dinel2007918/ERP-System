@@ -23,7 +23,12 @@ import cashEntriesRouter from "./routes/cashEntries.js";
 import { authenticateToken } from "./authMiddleware.js";
 
 const app = express();
-app.use(cors());
+app.use(cors({
+    origin: [
+        "http://localhost:5173",
+        "https://erp-system-lake-eta.vercel.app"
+    ]
+}));
 app.use(express.json());
 app.get("/", (req, res) => {
     res.send("api is running");
@@ -52,4 +57,6 @@ app.use("/api/customer-reports", customerReportRouter);
 app.use("/api/cash-entries", cashEntriesRouter);
 // ...one app.use per route file
 
-app.listen(5005, () => console.log("Server running on http://localhost:5005"));
+const PORT = process.env.PORT || 5005;
+
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
