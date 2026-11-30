@@ -28,12 +28,21 @@ if (missing.length > 0) {
     );
 }
 
+const sslCa = process.env.DB_SSL_CA?.trim();
+if (process.env.NODE_ENV === "production" && !sslCa) {
+    throw new Error("DB_SSL_CA is required for secure production database connections.");
+}
+
 const db = mysql.createPool({
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
-    ...(process.env.DB_PORT ? { port: Number(process.env.DB_PORT) } : {})
+    port: Number(process.env.DB_PORT || (sslCa ? 4000 : 3306)),
+    ...(sslCa ? { ssl: { ca: sslCa, rejectUnauthorized: true } } : {}),
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0
 });
 
 export default db;
