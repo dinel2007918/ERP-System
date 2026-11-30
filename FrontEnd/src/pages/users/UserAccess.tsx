@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 import axios from "axios";
 import "./UserAccess.css";
@@ -242,8 +243,8 @@ export default function UserManagement() {
         const token = localStorage.getItem("erp_session");
         try {
             const [uRes, rRes] = await Promise.all([
-                axios.get("http://localhost:5005/api/users", { headers: { Authorization: `Bearer ${token}` } }),
-                axios.get("http://localhost:5005/api/users/roles", { headers: { Authorization: `Bearer ${token}` } })
+                axios.get(`${API_URL}/api/users`, { headers: { Authorization: `Bearer ${token}` } }),
+                axios.get(`${API_URL}/api/users/roles`, { headers: { Authorization: `Bearer ${token}` } })
             ]);
             setUsers(uRes.data);
             setRoles(rRes.data);
@@ -258,10 +259,10 @@ export default function UserManagement() {
         const token = localStorage.getItem("erp_session");
         try {
             if (data.id) {
-                await axios.put(`http://localhost:5005/api/users/${data.id}`, data, { headers: { Authorization: `Bearer ${token}` } });
+                await axios.put(`${API_URL}/api/users/${data.id}`, data, { headers: { Authorization: `Bearer ${token}` } });
                 alert("Updated natively!");
             } else {
-                await axios.post("http://localhost:5005/api/users", data, { headers: { Authorization: `Bearer ${token}` } });
+                await axios.post(`${API_URL}/api/users`, data, { headers: { Authorization: `Bearer ${token}` } });
                 alert("Created safely!");
             }
             loadData();

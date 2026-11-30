@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState } from "react";
 import { authHeaders } from "../../access";
 
@@ -57,10 +58,10 @@ export default function SalesReport() {
         const query = new URLSearchParams({ startDate, endDate });
         try {
             const [reportResponse, entriesResponse] = await Promise.all([
-                fetch(`http://localhost:5005/api/sales-reports/cash-flow?${query}`, {
+                fetch(`${API_URL}/api/sales-reports/cash-flow?${query}`, {
                     headers: authHeaders()
                 }),
-                fetch(`http://localhost:5005/api/cash-entries?${query}`, {
+                fetch(`${API_URL}/api/cash-entries?${query}`, {
                     headers: authHeaders()
                 })
             ]);
@@ -94,7 +95,7 @@ export default function SalesReport() {
         event.preventDefault();
         setError("");
         try {
-            const response = await fetch("http://localhost:5005/api/cash-entries", {
+            const response = await fetch(`${API_URL}/api/cash-entries`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify({

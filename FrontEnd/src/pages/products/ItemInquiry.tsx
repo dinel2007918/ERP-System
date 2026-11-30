@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useEffect, useState } from "react";
 import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
@@ -15,7 +16,7 @@ export default function ItemInquiry() {
 
     useEffect(() => {
         let cancelled = false;
-        fetch("http://localhost:5005/api/brands", { headers: authHeaders() })
+        fetch(`${API_URL}/api/brands`, { headers: authHeaders() })
             .then(async response => {
                 if (!response.ok) throw new Error("Unable to load brands.");
                 return response.json();
@@ -44,7 +45,7 @@ export default function ItemInquiry() {
             try {
                 const params = new URLSearchParams({ q: searchTerm.trim() });
                 if (brandFilter) params.set("brandId", brandFilter);
-                const response = await fetch(`http://localhost:5005/api/newItem/search?${params}`, {
+                const response = await fetch(`${API_URL}/api/newItem/search?${params}`, {
                     headers: authHeaders()
                 });
                 const data = await response.json();
@@ -65,7 +66,7 @@ export default function ItemInquiry() {
     const loadReport = async (itemCode: string) => {
         setLoading(true);
         try {
-            const res = await fetch(`http://localhost:5005/api/newItem/report/${itemCode}`, {
+            const res = await fetch(`${API_URL}/api/newItem/report/${itemCode}`, {
                 headers: authHeaders()
             });
             const data = await res.json();

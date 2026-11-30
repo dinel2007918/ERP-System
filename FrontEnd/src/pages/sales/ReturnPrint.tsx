@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useEffect, useState } from 'react';
 
 export default function ReturnPrint({ returnId, setPage }: any) {
@@ -6,7 +7,7 @@ export default function ReturnPrint({ returnId, setPage }: any) {
 
     useEffect(() => {
         if (!returnId) return;
-        fetch(`http://localhost:5005/api/sales-returns/${returnId}`)
+        fetch(`${API_URL}/api/sales-returns/${returnId}`)
             .then(res => res.json())
             .then(data => {
                 if (data.success) {

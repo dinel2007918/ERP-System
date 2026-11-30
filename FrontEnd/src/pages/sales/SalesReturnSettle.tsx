@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function SalesReturnSettle() {
@@ -21,7 +22,7 @@ export default function SalesReturnSettle() {
     useEffect(() => {
         const dly = setTimeout(() => {
             if (customerSearch.trim().length > 1 && !selectedCustomer) {
-                fetch(`http://localhost:5005/api/customers/search?q=${customerSearch}`)
+                fetch(`${API_URL}/api/customers/search?q=${customerSearch}`)
                     .then(res => res.json())
                     .then(data => {
                         if (Array.isArray(data)) {
@@ -45,7 +46,7 @@ export default function SalesReturnSettle() {
 
     const fetchSettlements = async (id: string) => {
         try {
-            const res = await fetch(`http://localhost:5005/api/sales-returns/customer/${id}/settlements`);
+            const res = await fetch(`${API_URL}/api/sales-returns/customer/${id}/settlements`);
             const data = await res.json();
             if (data.success) {
                 setCreditNotes(data.creditNotes);
@@ -87,7 +88,7 @@ export default function SalesReturnSettle() {
 
         setIsSaving(true);
         try {
-            const res = await fetch("http://localhost:5005/api/sales-returns/settle", {
+            const res = await fetch(`${API_URL}/api/sales-returns/settle`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -119,7 +120,7 @@ export default function SalesReturnSettle() {
         if (window.confirm("Confirm you want to issue Cash Refund?")) {
             setIsSaving(true);
             try {
-                const res = await fetch(`http://localhost:5005/api/sales-returns/${selectedCashRefund.id}/refund`, {
+                const res = await fetch(`${API_URL}/api/sales-returns/${selectedCashRefund.id}/refund`, {
                     method: "PUT"
                 });
                 const data = await res.json();

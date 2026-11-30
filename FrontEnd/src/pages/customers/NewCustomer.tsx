@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
@@ -28,7 +29,7 @@ export default function NewCustomer() {
         setShowCustDropdown(true);
 
         try {
-            const res = await fetch(`http://localhost:5005/api/customers/search?q=${val}`, {
+            const res = await fetch(`${API_URL}/api/customers/search?q=${val}`, {
                 headers: authHeaders()
             });
             const data = await res.json();
@@ -62,7 +63,7 @@ export default function NewCustomer() {
 
         const fetchNextCode = async () => {
             try {
-                const response = await fetch("http://localhost:5005/api/customers/next-customer-code", {
+                const response = await fetch(`${API_URL}/api/customers/next-customer-code`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json", ...authHeaders() },
                     body: JSON.stringify({ name: customerName })
@@ -87,7 +88,7 @@ export default function NewCustomer() {
         }
 
         try {
-            const response = await fetch(`http://localhost:5005/api/customers/recall-by-name/${customerName}`, {
+            const response = await fetch(`${API_URL}/api/customers/recall-by-name/${customerName}`, {
                 headers: authHeaders()
             });
             const data = await response.json();
@@ -133,7 +134,7 @@ export default function NewCustomer() {
         };
 
         try {
-            const response = await fetch("http://localhost:5005/api/customers", {
+            const response = await fetch(`${API_URL}/api/customers`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

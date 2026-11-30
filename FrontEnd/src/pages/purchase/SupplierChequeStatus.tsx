@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function SupplierChequeStatus() {
@@ -12,7 +13,7 @@ export default function SupplierChequeStatus() {
 
     const fetchCheques = async () => {
         try {
-            const res = await fetch(`http://localhost:5005/api/suppliers/cheques?status=${filterStatus}`);
+            const res = await fetch(`${API_URL}/api/suppliers/cheques?status=${filterStatus}`);
             const data = await res.json();
             if (data.success) {
                 setCheques(data.cheques);
@@ -30,7 +31,7 @@ export default function SupplierChequeStatus() {
 
         setIsUpdating(true);
         try {
-            const res = await fetch(`http://localhost:5005/api/suppliers/cheques/${id}/status`, {
+            const res = await fetch(`${API_URL}/api/suppliers/cheques/${id}/status`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ newStatus })

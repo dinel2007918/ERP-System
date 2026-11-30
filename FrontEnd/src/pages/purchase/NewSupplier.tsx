@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
@@ -23,7 +24,7 @@ export default function NewSupplier() {
         const fetchSuppliers = async () => {
             if (supplierSearch.length > 1) {
                 try {
-                    const res = await fetch(`http://localhost:5005/api/suppliers/search?q=${supplierSearch}`, {
+                    const res = await fetch(`${API_URL}/api/suppliers/search?q=${supplierSearch}`, {
                         headers: authHeaders()
                     });
                     const data = await res.json();
@@ -85,7 +86,7 @@ export default function NewSupplier() {
         };
 
         try {
-            const res = await fetch("http://localhost:5005/api/suppliers", {
+            const res = await fetch(`${API_URL}/api/suppliers`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify(payload)

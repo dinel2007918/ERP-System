@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState } from "react";
 import { authHeaders } from "../../access";
 
@@ -29,7 +30,7 @@ export default function CustomerReport() {
         }
         try {
             const response = await fetch(
-                `http://localhost:5005/api/customers/search?q=${encodeURIComponent(value)}`,
+                `${API_URL}/api/customers/search?q=${encodeURIComponent(value)}`,
                 { headers: authHeaders() }
             );
             const data = await response.json();
@@ -54,7 +55,7 @@ export default function CustomerReport() {
         if (overdueOnly) query.set("overdueOnly", "true");
 
         try {
-            const response = await fetch(`http://localhost:5005/api/customer-reports/outstanding?${query}`, {
+            const response = await fetch(`${API_URL}/api/customer-reports/outstanding?${query}`, {
                 headers: authHeaders()
             });
             const data = await response.json();

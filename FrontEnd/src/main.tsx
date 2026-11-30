@@ -1,3 +1,4 @@
+import { API_URL } from "./api";
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
@@ -6,7 +7,7 @@ import App from './App.tsx'
 const originalFetch = window.fetch;
 window.fetch = async (...args) => {
   let [resource, config] = args;
-  if (typeof resource === 'string' && resource.includes('localhost:5005/api/')) {
+  if (typeof resource === 'string' && resource.includes(`${API_URL}/api/`)) {
     const token = localStorage.getItem('erp_session');
     if (token) {
       config = config || {};

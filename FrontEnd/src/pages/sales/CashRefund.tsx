@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function CashRefund() {
@@ -11,7 +12,7 @@ export default function CashRefund() {
     useEffect(() => {
         const dly = setTimeout(() => {
             if (customerSearch.trim().length > 1 && !selectedCustomer) {
-                fetch(`http://localhost:5005/api/customers/search?q=${customerSearch}`)
+                fetch(`${API_URL}/api/customers/search?q=${customerSearch}`)
                     .then(res => res.json())
                     .then(data => {
                         if (Array.isArray(data)) {
@@ -39,7 +40,7 @@ export default function CashRefund() {
 
     const fetchSettlements = async (id: string) => {
         try {
-            const res = await fetch(`http://localhost:5005/api/sales-returns/customer/${id}/settlements`);
+            const res = await fetch(`${API_URL}/api/sales-returns/customer/${id}/settlements`);
             const data = await res.json();
             if (data.success) {
                 setCreditNotes(data.creditNotes);
@@ -53,7 +54,7 @@ export default function CashRefund() {
         if (window.confirm(`Issue LKR ${parseFloat(rtn.total_amount).toFixed(2)} cash refund to ${selectedCustomer?.customer_name}?`)) {
             setIsSaving(true);
             try {
-                const res = await fetch(`http://localhost:5005/api/sales-returns/${rtn.id}/refund`, {
+                const res = await fetch(`${API_URL}/api/sales-returns/${rtn.id}/refund`, {
                     method: "PUT"
                 });
                 const data = await res.json();

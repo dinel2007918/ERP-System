@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function DraftInvoices({ setPage, setPassData }: { setPage?: (p: string) => void, setPassData?: (d: any) => void }) {
@@ -10,7 +11,7 @@ export default function DraftInvoices({ setPage, setPassData }: { setPage?: (p: 
     const loadDrafts = async () => {
         setLoading(true);
         try {
-            const res = await fetch("http://localhost:5005/api/sales-invoices", { headers: authHeader });
+            const res = await fetch(`${API_URL}/api/sales-invoices`, { headers: authHeader });
             const data = await res.json();
             if (data.success) {
                 setDrafts(data.invoices.filter((inv: any) => inv.status === 'DRAFT'));
@@ -27,7 +28,7 @@ export default function DraftInvoices({ setPage, setPassData }: { setPage?: (p: 
     const handleApprove = async (invoiceId: string) => {
         if (!window.confirm("Approve this draft? This will deduct inventory and post the invoice.")) return;
         try {
-            const res = await fetch(`http://localhost:5005/api/sales-invoices/${invoiceId}/approve`, {
+            const res = await fetch(`${API_URL}/api/sales-invoices/${invoiceId}/approve`, {
                 method: 'POST',
                 headers: authHeader
             });
@@ -56,7 +57,7 @@ export default function DraftInvoices({ setPage, setPassData }: { setPage?: (p: 
             return;
         }
         try {
-            const res = await fetch(`http://localhost:5005/api/sales-invoices/${invoiceId}/cancel`, {
+            const res = await fetch(`${API_URL}/api/sales-invoices/${invoiceId}/cancel`, {
                 method: 'PUT',
                 headers: { ...authHeader, "Content-Type": "application/json" },
                 body: JSON.stringify({ reason: reason.trim() })

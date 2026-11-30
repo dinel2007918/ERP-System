@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function PurchaseInvoiceManagement() {
@@ -10,7 +11,7 @@ export default function PurchaseInvoiceManagement() {
 
     const fetchInvoices = async () => {
         try {
-            const res = await fetch("http://localhost:5005/api/purchase-invoices/management");
+            const res = await fetch(`${API_URL}/api/purchase-invoices/management`);
             const data = await res.json();
             setInvoices(data);
         } catch (e) {

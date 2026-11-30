@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState } from "react";
 
 export default function OpenStock() {
@@ -19,7 +20,7 @@ export default function OpenStock() {
         if (val.length > 0) {
             setShowSearchDropdown(true);
             try {
-                const res = await fetch(`http://localhost:5005/api/newItem/search?q=${val}`);
+                const res = await fetch(`${API_URL}/api/newItem/search?q=${val}`);
                 const data = await res.json();
                 setSearchResults(data.items || []);
             } catch (e) { }
@@ -49,7 +50,7 @@ export default function OpenStock() {
 
         setIsSubmitting(true);
         try {
-            const response = await fetch("http://localhost:5005/api/stock/open", {
+            const response = await fetch(`${API_URL}/api/stock/open`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ itemCode, quantity, reason })

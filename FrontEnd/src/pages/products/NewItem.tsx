@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useEffect, useState } from "react";
 import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
@@ -39,7 +40,7 @@ export default function AddItem() {
 
     //load the excisting brands from the database
     useEffect(() => {
-        fetch("http://localhost:5005/api/brands", { headers: authHeaders() })
+        fetch(`${API_URL}/api/brands`, { headers: authHeaders() })
             .then(Response => Response.json())
             .then(data => {
                 setBrands(data);
@@ -55,7 +56,7 @@ export default function AddItem() {
 
         if (primaryBrandCode) {
             setIsGenerating(true);
-            fetch("http://localhost:5005/api/newItem/next-item-code", {
+            fetch(`${API_URL}/api/newItem/next-item-code`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify({ brandCode: primaryBrandCode })
@@ -121,7 +122,7 @@ export default function AddItem() {
         if (val.length > 0) {
             setShowSearchDropdown(true);
             try {
-                const res = await fetch(`http://localhost:5005/api/newItem/search?q=${val}`, {
+                const res = await fetch(`${API_URL}/api/newItem/search?q=${val}`, {
                     headers: authHeaders()
                 });
                 const data = await res.json();
@@ -144,7 +145,7 @@ export default function AddItem() {
         }
 
         try {
-            const response = await fetch(`http://localhost:5005/api/newItem/recall/${idToRecall}`, {
+            const response = await fetch(`${API_URL}/api/newItem/recall/${idToRecall}`, {
                 headers: authHeaders()
             });
             const data = await response.json();
@@ -213,7 +214,7 @@ export default function AddItem() {
             }))
         };
         try {
-            const response = await fetch("http://localhost:5005/api/newItem", {
+            const response = await fetch(`${API_URL}/api/newItem`, {
                 method: "post",
                 headers: {
                     "Content-Type": "application/json",

@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function PendingOrders({ setPage, setPassData }: any) {
@@ -7,7 +8,7 @@ export default function PendingOrders({ setPage, setPassData }: any) {
     useEffect(() => {
         const fetchOrders = async () => {
             try {
-                const res = await fetch("http://localhost:5005/api/sales-orders/pending");
+                const res = await fetch(`${API_URL}/api/sales-orders/pending`);
                 const data = await res.json();
                 if (data.success) {
                     setOrders(data.orders);
@@ -36,7 +37,7 @@ export default function PendingOrders({ setPage, setPassData }: any) {
         if (!window.confirm("Are you sure you want to completely cancel this order and release all requested stock?")) return;
 
         try {
-            const res = await fetch(`http://localhost:5005/api/sales-orders/${orderId}/cancel`, { method: "POST" });
+            const res = await fetch(`${API_URL}/api/sales-orders/${orderId}/cancel`, { method: "POST" });
             const data = await res.json();
             if (data.success) {
                 alert("Order successfully cancelled and stock released.");

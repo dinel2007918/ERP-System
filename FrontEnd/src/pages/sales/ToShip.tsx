@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useEffect, useState } from "react";
 
 export default function ToShip() {
@@ -8,7 +9,7 @@ export default function ToShip() {
     const loadInvoices = async () => {
         setLoading(true);
         try {
-            const response = await fetch("http://localhost:5005/api/sales-invoices/shipping");
+            const response = await fetch(`${API_URL}/api/sales-invoices/shipping`);
             const data = await response.json();
             if (data.success) setInvoices(data.invoices);
             else alert(data.message || "Failed to load invoices to ship.");
@@ -24,7 +25,7 @@ export default function ToShip() {
     const updateInvoice = async (invoice: any) => {
         setSavingId(invoice.id);
         try {
-            const response = await fetch(`http://localhost:5005/api/sales-invoices/${invoice.id}/shipping`, {
+            const response = await fetch(`${API_URL}/api/sales-invoices/${invoice.id}/shipping`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({

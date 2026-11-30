@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from 'react';
 
 export default function SalesManagement({ setPage, setPassData }: any) {
@@ -11,7 +12,7 @@ export default function SalesManagement({ setPage, setPassData }: any) {
 
     const fetchInvoices = async () => {
         try {
-            const res = await fetch("http://localhost:5005/api/sales-invoices");
+            const res = await fetch(`${API_URL}/api/sales-invoices`);
             const data = await res.json();
             if (data.success) {
                 setInvoices(data.invoices);

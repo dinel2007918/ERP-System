@@ -1,3 +1,4 @@
+import { API_URL } from "../api";
 import { useState, useEffect } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { getSessionUser, hasAccess } from "../access";
@@ -23,7 +24,7 @@ function Dashboard() {
                 const token = localStorage.getItem("erp_session");
                 if (!token) return;
 
-                const res = await fetch("http://localhost:5005/api/dashboard/stats", {
+                const res = await fetch(`${API_URL}/api/dashboard/stats`, {
                     headers: { "Authorization": `Bearer ${token}` }
                 });
                 if (res.status === 403) {

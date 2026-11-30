@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function SupplierPayment() {
@@ -21,7 +22,7 @@ export default function SupplierPayment() {
         const fetchSuppliers = async () => {
             if (supplierSearch.length > 1) {
                 try {
-                    const res = await fetch(`http://localhost:5005/api/suppliers/search?q=${supplierSearch}`);
+                    const res = await fetch(`${API_URL}/api/suppliers/search?q=${supplierSearch}`);
                     const data = await res.json();
                     if (Array.isArray(data)) {
                         setSupplierResults(data);
@@ -44,7 +45,7 @@ export default function SupplierPayment() {
         setSelectedSupplier(s);
 
         try {
-            const res = await fetch(`http://localhost:5005/api/suppliers/${s.id}/inquiry`);
+            const res = await fetch(`${API_URL}/api/suppliers/${s.id}/inquiry`);
             const data = await res.json();
             if (data.success) {
                 setInvoices(data.ledger.invoices.filter((i: any) => i.status === 'completed' && parseFloat(i.balance) > 0));
@@ -73,7 +74,7 @@ export default function SupplierPayment() {
         };
 
         try {
-            const res = await fetch("http://localhost:5005/api/suppliers/pay", {
+            const res = await fetch(`${API_URL}/api/suppliers/pay`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)

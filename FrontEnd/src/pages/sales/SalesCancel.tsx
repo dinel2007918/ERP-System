@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from 'react';
 
 export default function SalesCancel({ passData, setPage }: any) {
@@ -15,7 +16,7 @@ export default function SalesCancel({ passData, setPage }: any) {
     const handleSearch = async (target = invoiceNumber) => {
         if (!target) return;
         try {
-            const res = await fetch(`http://localhost:5005/api/sales-returns/invoice/${target}`);
+            const res = await fetch(`${API_URL}/api/sales-returns/invoice/${target}`);
             const data = await res.json();
             if (data.success) {
                 setInvoice(data.invoice);
@@ -36,7 +37,7 @@ export default function SalesCancel({ passData, setPage }: any) {
 
         setIsSaving(true);
         try {
-            const res = await fetch(`http://localhost:5005/api/sales-invoices/${invoice.id}/cancel`, {
+            const res = await fetch(`${API_URL}/api/sales-invoices/${invoice.id}/cancel`, {
                 method: 'PUT'
             });
             const data = await res.json();

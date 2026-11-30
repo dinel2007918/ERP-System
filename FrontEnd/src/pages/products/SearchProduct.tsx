@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useEffect, useRef, useState } from "react";
 import { authHeaders } from "../../access";
 
@@ -46,7 +47,7 @@ export default function SearchProduct() {
 
     useEffect(() => {
         let cancelled = false;
-        fetch("http://localhost:5005/api/brands", { headers: authHeaders() })
+        fetch(`${API_URL}/api/brands`, { headers: authHeaders() })
             .then(async response => {
                 const data = await readJsonResponse(response);
                 if (!response.ok) throw new Error(data.message || "Unable to load brands.");
@@ -89,7 +90,7 @@ export default function SearchProduct() {
             if (filters.brandId) query.set("brandId", filters.brandId);
 
             try {
-                const response = await fetch(`http://localhost:5005/api/newItem/search?${query}`, {
+                const response = await fetch(`${API_URL}/api/newItem/search?${query}`, {
                     headers: authHeaders(),
                     signal: controller.signal
                 });

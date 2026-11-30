@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
@@ -30,7 +31,7 @@ export default function PurchaseInvoice() {
     useEffect(() => {
         const dly = setTimeout(() => {
             if (supplierSearch.trim().length > 1 && !selectedSupplier) {
-                fetch(`http://localhost:5005/api/purchase-invoices/suppliers/search?q=${supplierSearch}`, {
+                fetch(`${API_URL}/api/purchase-invoices/suppliers/search?q=${supplierSearch}`, {
                     headers: authHeaders()
                 })
                     .then(res => res.json())
@@ -51,7 +52,7 @@ export default function PurchaseInvoice() {
     useEffect(() => {
         const dly = setTimeout(() => {
             if (itemSearch.trim().length > 1) {
-                fetch(`http://localhost:5005/api/newItem/search?q=${itemSearch}`, {
+                fetch(`${API_URL}/api/newItem/search?q=${itemSearch}`, {
                     headers: authHeaders()
                 })
                     .then(res => res.json())
@@ -134,7 +135,7 @@ export default function PurchaseInvoice() {
         if (!window.confirm("WARNING: Creating this Purchase Invoice will permanently overwrite the global Cost, Sale Price, and Discounts for all selected items. Proceed?")) return;
 
         try {
-            const res = await fetch("http://localhost:5005/api/purchase-invoices", {
+            const res = await fetch(`${API_URL}/api/purchase-invoices`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify(payload)

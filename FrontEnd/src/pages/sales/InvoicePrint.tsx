@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from 'react';
 
 export default function InvoicePrint({ invoiceId, onBack }: { invoiceId: string, onBack: () => void }) {
@@ -7,7 +8,7 @@ export default function InvoicePrint({ invoiceId, onBack }: { invoiceId: string,
     useEffect(() => {
         const fetchInvoice = async () => {
             try {
-                const res = await fetch(`http://localhost:5005/api/sales-invoices/${invoiceId}`);
+                const res = await fetch(`${API_URL}/api/sales-invoices/${invoiceId}`);
                 const data = await res.json();
                 if (data.success) {
                     setInvoice(data.invoice);

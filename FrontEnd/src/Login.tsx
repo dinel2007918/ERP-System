@@ -1,3 +1,4 @@
+import { API_URL } from "./api";
 import { useState } from "react";
 import "./Login.css";
 
@@ -13,7 +14,7 @@ export default function Login({ setAuthToken }: { setAuthToken: (token: string) 
         setIsLoading(true);
 
         try {
-            const res = await fetch("http://localhost:5005/api/users/login", {
+            const res = await fetch(`${API_URL}/api/users/login`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ username, password })

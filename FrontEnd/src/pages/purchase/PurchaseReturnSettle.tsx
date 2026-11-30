@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function PurchaseReturnSettle() {
@@ -21,7 +22,7 @@ export default function PurchaseReturnSettle() {
     useEffect(() => {
         const dly = setTimeout(() => {
             if (supplierSearch.trim().length > 1 && !selectedSupplier) {
-                fetch(`http://localhost:5005/api/suppliers/search?q=${supplierSearch}`)
+                fetch(`${API_URL}/api/suppliers/search?q=${supplierSearch}`)
                     .then(res => res.json())
                     .then(data => {
                         if (Array.isArray(data)) {
@@ -45,7 +46,7 @@ export default function PurchaseReturnSettle() {
 
     const fetchSettlements = async (id: string) => {
         try {
-            const res = await fetch(`http://localhost:5005/api/purchase-returns/supplier/${id}/settlements`);
+            const res = await fetch(`${API_URL}/api/purchase-returns/supplier/${id}/settlements`);
             const data = await res.json();
             if (data.success) {
                 setDebitNotes(data.creditNotes || []);
@@ -87,7 +88,7 @@ export default function PurchaseReturnSettle() {
 
         setIsSaving(true);
         try {
-            const res = await fetch("http://localhost:5005/api/purchase-returns/settle", {
+            const res = await fetch(`${API_URL}/api/purchase-returns/settle`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -119,7 +120,7 @@ export default function PurchaseReturnSettle() {
         if (window.confirm("Confirm you want to issue Cash Refund?")) {
             setIsSaving(true);
             try {
-                const res = await fetch(`http://localhost:5005/api/purchase-returns/${selectedCashRefund.id}/refund`, {
+                const res = await fetch(`${API_URL}/api/purchase-returns/${selectedCashRefund.id}/refund`, {
                     method: "PUT"
                 });
                 const data = await res.json();

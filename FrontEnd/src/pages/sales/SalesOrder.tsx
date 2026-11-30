@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function SalesOrder({ setPage }: any) {
@@ -48,7 +49,7 @@ export default function SalesOrder({ setPage }: any) {
         setShowCustDropdown(true);
 
         try {
-            const res = await fetch(`http://localhost:5005/api/customers/search?q=${val}`);
+            const res = await fetch(`${API_URL}/api/customers/search?q=${val}`);
             const data = await res.json();
             setCustomerResults(Array.isArray(data) ? data : []);
         } catch (e) { }
@@ -73,12 +74,12 @@ export default function SalesOrder({ setPage }: any) {
         if (val.length > 0) {
             setShowItemDropdown(true);
             try {
-                const res = await fetch(`http://localhost:5005/api/newItem/search?q=${val}`);
+                const res = await fetch(`${API_URL}/api/newItem/search?q=${val}`);
                 const data = await res.json();
 
                 // Fetch strictly available stock for each
                 const enriched = await Promise.all(data.items.map(async (itm: any) => {
-                    const stRes = await fetch(`http://localhost:5005/api/sales-orders/stock/${itm.Item_Code}`);
+                    const stRes = await fetch(`${API_URL}/api/sales-orders/stock/${itm.Item_Code}`);
                     const stData = await stRes.json();
                     return { ...itm, availableStock: stData.available || 0 };
                 }));
@@ -148,7 +149,7 @@ export default function SalesOrder({ setPage }: any) {
         };
 
         try {
-            const res = await fetch("http://localhost:5005/api/sales-orders", {
+            const res = await fetch(`${API_URL}/api/sales-orders`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)

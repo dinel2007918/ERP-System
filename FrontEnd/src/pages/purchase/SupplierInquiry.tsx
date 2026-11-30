@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function SupplierInquiry() {
@@ -22,7 +23,7 @@ export default function SupplierInquiry() {
         const fetchSuppliers = async () => {
             if (supplierSearch.length > 1) {
                 try {
-                    const res = await fetch(`http://localhost:5005/api/suppliers/search?q=${supplierSearch}`);
+                    const res = await fetch(`${API_URL}/api/suppliers/search?q=${supplierSearch}`);
                     const data = await res.json();
                     if (Array.isArray(data)) {
                         setSupplierResults(data);
@@ -46,7 +47,7 @@ export default function SupplierInquiry() {
 
         // Fetch Ledger
         try {
-            const res = await fetch(`http://localhost:5005/api/suppliers/${s.id}/inquiry`);
+            const res = await fetch(`${API_URL}/api/suppliers/${s.id}/inquiry`);
             const data = await res.json();
             if (data.success) {
                 setLedger(data.ledger);

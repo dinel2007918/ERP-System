@@ -1,3 +1,4 @@
+import { API_URL } from "./api";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 import Dashboard from "./pages/Dashboard";
@@ -94,7 +95,7 @@ function App() {
 
     const handleLogout = async () => {
         try {
-            await fetch("http://localhost:5005/api/users/logout", {
+            await fetch(`${API_URL}/api/users/logout`, {
                 method: "POST",
                 headers: { "Authorization": `Bearer ${authToken}` }
             });

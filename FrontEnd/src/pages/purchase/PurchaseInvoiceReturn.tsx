@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 import { authHeaders, getSessionUser, hasAccess } from "../../access";
 
@@ -21,7 +22,7 @@ export default function PurchaseInvoiceReturn() {
     const loadInvoice = async () => {
         if (!originalInvoiceNumber) return;
         try {
-            const res = await fetch(`http://localhost:5005/api/purchase-returns/load-invoice/${originalInvoiceNumber}`, {
+            const res = await fetch(`${API_URL}/api/purchase-returns/load-invoice/${originalInvoiceNumber}`, {
                 headers: authHeaders()
             });
             const data = await res.json();
@@ -44,7 +45,7 @@ export default function PurchaseInvoiceReturn() {
         const fetchSuppliers = async () => {
             if (supplierSearch.length > 1) {
                 try {
-                    const res = await fetch(`http://localhost:5005/api/suppliers/search?q=${supplierSearch}`, {
+                    const res = await fetch(`${API_URL}/api/suppliers/search?q=${supplierSearch}`, {
                         headers: authHeaders()
                     });
                     const data = await res.json();
@@ -68,7 +69,7 @@ export default function PurchaseInvoiceReturn() {
         const fetchItems = async () => {
             if (itemSearch.trim().length > 1) {
                 try {
-                    const res = await fetch(`http://localhost:5005/api/newItem/search?q=${itemSearch}`, {
+                    const res = await fetch(`${API_URL}/api/newItem/search?q=${itemSearch}`, {
                         headers: authHeaders()
                     });
                     const data = await res.json();
@@ -134,7 +135,7 @@ export default function PurchaseInvoiceReturn() {
         if (!window.confirm("WARNING: Completing this Return will generate a Debit Note and PHYSICALLY DEDUCT the items from your inventory stock. Proceed?")) return;
 
         try {
-            const res = await fetch(`http://localhost:5005/api/purchase-returns`, {
+            const res = await fetch(`${API_URL}/api/purchase-returns`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...authHeaders() },
                 body: JSON.stringify(payload)

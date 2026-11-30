@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function CustomerPayment() {
@@ -21,7 +22,7 @@ export default function CustomerPayment() {
     useEffect(() => {
         const dly = setTimeout(() => {
             if (customerSearch.trim().length > 1 && !selectedCustomer) {
-                fetch(`http://localhost:5005/api/customers/search?q=${customerSearch}`)
+                fetch(`${API_URL}/api/customers/search?q=${customerSearch}`)
                     .then(res => res.json())
                     .then(data => {
                         if (Array.isArray(data)) {
@@ -45,7 +46,7 @@ export default function CustomerPayment() {
 
     const fetchInvoices = async (id: string) => {
         try {
-            const res = await fetch(`http://localhost:5005/api/customers/${id}/inquiry`);
+            const res = await fetch(`${API_URL}/api/customers/${id}/inquiry`);
             const data = await res.json();
             if (data.success && data.ledger) {
                 // Filter exclusively for invoices that actually owe money
@@ -113,7 +114,7 @@ export default function CustomerPayment() {
 
         setIsSaving(true);
         try {
-            const res = await fetch("http://localhost:5005/api/payments", {
+            const res = await fetch(`${API_URL}/api/payments`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

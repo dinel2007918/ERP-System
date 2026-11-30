@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function SalesInvoice({ passData, setPassData, setPage }: any) {
@@ -31,7 +32,7 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
     useEffect(() => {
         const token = localStorage.getItem("erp_session");
         if (!token) return;
-        fetch("http://localhost:5005/api/users/me", {
+        fetch(`${API_URL}/api/users/me`, {
             headers: { Authorization: `Bearer ${token}` }
         })
             .then(r => r.json())
@@ -88,7 +89,7 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
     const loadFromOrder = async (orderId: number) => {
         setIsConverting(true);
         try {
-            const res = await fetch(`http://localhost:5005/api/sales-orders/${orderId}`);
+            const res = await fetch(`${API_URL}/api/sales-orders/${orderId}`);
             const data = await res.json();
             if (data.success) {
                 setSourceOrder(data.order);
@@ -147,7 +148,7 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
         setShowCustDropdown(true);
 
         try {
-            const res = await fetch(`http://localhost:5005/api/customers/search?q=${val}`);
+            const res = await fetch(`${API_URL}/api/customers/search?q=${val}`);
             const data = await res.json();
             setCustomerResults(Array.isArray(data) ? data : []);
         } catch (e) { }
@@ -161,12 +162,12 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
         if (val.length > 0) {
             setShowItemDropdown(true);
             try {
-                const res = await fetch(`http://localhost:5005/api/newItem/search?q=${val}`);
+                const res = await fetch(`${API_URL}/api/newItem/search?q=${val}`);
                 const data = await res.json();
 
                 const enriched = await Promise.all(data.items.map(async (itm: any) => {
                     try {
-                        const stRes = await fetch(`http://localhost:5005/api/sales-orders/stock/${encodeURIComponent(itm.Item_Code)}`);
+                        const stRes = await fetch(`${API_URL}/api/sales-orders/stock/${encodeURIComponent(itm.Item_Code)}`);
                         if (stRes.ok) {
                             const stData = await stRes.json();
                             return { ...itm, availableStock: stData.available || 0 };
@@ -259,7 +260,7 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
         };
 
         try {
-            const res = await fetch("http://localhost:5005/api/sales-invoices", {
+            const res = await fetch(`${API_URL}/api/sales-invoices`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)

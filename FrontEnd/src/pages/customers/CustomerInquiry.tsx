@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 
 export default function CustomerInquiry() {
@@ -21,7 +22,7 @@ export default function CustomerInquiry() {
     useEffect(() => {
         const dly = setTimeout(() => {
             if (customerSearch.trim().length > 1 && !customerData) {
-                fetch(`http://localhost:5005/api/customers/search?q=${customerSearch}`)
+                fetch(`${API_URL}/api/customers/search?q=${customerSearch}`)
                     .then(res => res.json())
                     .then(data => {
                         if (Array.isArray(data)) {
@@ -45,7 +46,7 @@ export default function CustomerInquiry() {
 
     const fetchLedger = async (id: string) => {
         try {
-            const res = await fetch(`http://localhost:5005/api/customers/${id}/inquiry`);
+            const res = await fetch(`${API_URL}/api/customers/${id}/inquiry`);
             const data = await res.json();
             if (data.success) {
                 setLedger(data.ledger);

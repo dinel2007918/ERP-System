@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState } from "react";
 
 export default function OEM() {
@@ -25,7 +26,7 @@ export default function OEM() {
                 groupName: groupName.trim(),
                 active: groupActive
             };
-            const response = await fetch("http://localhost:5005/api/group_code",
+            const response = await fetch(`${API_URL}/api/group_code`,
                 {
                     method: "post",
                     headers: {
@@ -56,7 +57,7 @@ export default function OEM() {
                 typeName: typeName.trim(),
                 active: typeActive
             };
-            const response = await fetch("http://localhost:5005/api/type_code",
+            const response = await fetch(`${API_URL}/api/type_code`,
                 {
                     method: "post",
                     headers: {
@@ -87,7 +88,7 @@ export default function OEM() {
                 brandName: brandName.trim(),
                 active: brandActive
             };
-            const response = await fetch("http://localhost:5005/api/brands",
+            const response = await fetch(`${API_URL}/api/brands`,
                 {
                     method: "post",
                     headers: {

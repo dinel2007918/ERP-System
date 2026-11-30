@@ -1,3 +1,4 @@
+import { API_URL } from "../../api";
 import { useState, useEffect } from 'react';
 
 export default function SalesReturn({ setPage, setPassData, passData }: any) {
@@ -25,7 +26,7 @@ export default function SalesReturn({ setPage, setPassData, passData }: any) {
         if (!targetInv) return;
 
         try {
-            const res = await fetch(`http://localhost:5005/api/sales-returns/invoice/${targetInv}`);
+            const res = await fetch(`${API_URL}/api/sales-returns/invoice/${targetInv}`);
             const data = await res.json();
 
             if (data.success) {
@@ -135,7 +136,7 @@ export default function SalesReturn({ setPage, setPassData, passData }: any) {
         };
 
         try {
-            const res = await fetch("http://localhost:5005/api/sales-returns", {
+            const res = await fetch(`${API_URL}/api/sales-returns`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)
