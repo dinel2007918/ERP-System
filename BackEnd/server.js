@@ -23,12 +23,21 @@ import cashEntriesRouter from "./routes/cashEntries.js";
 import { authenticateToken } from "./authMiddleware.js";
 
 const app = express();
+
+const allowedOrigins = [
+    "http://localhost:5173",
+    "https://erp-system-lake-eta.vercel.app",
+    "https://erp-system-git-master-dinel2007918s-projects.vercel.app"
+];
+
 app.use(cors({
-    origin: [
-        "http://localhost:5173",
-        "https://erp-system-lake-eta.vercel.app"
-    ]
+    origin: allowedOrigins,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true
 }));
+
+app.options(/.*/, cors());
 app.use(express.json());
 app.get("/", (req, res) => {
     res.send("api is running");
