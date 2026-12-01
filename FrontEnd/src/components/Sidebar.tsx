@@ -20,9 +20,9 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
         const userStr = localStorage.getItem("erp_user");
         if (userStr) {
             const userObj = JSON.parse(userStr);
-            userPrivileges = userObj.privileges || [];
+            userPrivileges = Array.isArray(userObj.privileges) ? userObj.privileges : [];
             hasDashboardAccess = !!userObj.dashboard_access;
-            hasInvoicePostAccess = !!userObj.invoice_post_access;
+            hasInvoicePostAccess = !!userObj.invoice_post_access || userPrivileges.includes("draft-invoices");
             isAdmin = userObj.is_admin === true;
         }
     } catch (e) { }
@@ -31,6 +31,8 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
 
     const canAccess = (priv: string) => hasPriv(priv);
     const canSearchProducts = canAccess("search-product") || canAccess("item-inquiry");
+    const canCreateSalesOrder = canAccess("invoice") && !hasInvoicePostAccess;
+    const canViewPendingOrders = canAccess("invoice");
 
     // Check if any granular keys in the block are authorized 
     const checkBlock = (keys: string[]) => keys.some(k => hasPriv(k));
@@ -62,7 +64,9 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
                     <button onClick={() => toggleMenu("sales")}>sales{openMenu === "sales" ? "▲" : "▼"}</button>
                     {openMenu === "sales" && (
                         <div className="submenu">
-                            {canAccess("invoice") && <button onClick={() => setPage("invoice")}>Sales invoice</button>}
+                            {canAccess("invoice") && hasInvoicePostAccess && <button onClick={() => setPage("invoice")}>Sales invoice</button>}
+                            {canCreateSalesOrder && <button onClick={() => setPage("sales-order")}>Sales Order</button>}
+                            {canViewPendingOrders && <button onClick={() => setPage("pending-orders")}>Pending Orders</button>}
                             {(canAccess("draft-invoices") || hasInvoicePostAccess) && <button onClick={() => setPage("draft-invoices")}>Pending Invoices</button>}
                             {canAccess("to-ship") && <button onClick={() => setPage("to-ship")}>To Ship</button>}
                             {canAccess("sales-management") && <button onClick={() => setPage("sales-management")}>Sales Management</button>}

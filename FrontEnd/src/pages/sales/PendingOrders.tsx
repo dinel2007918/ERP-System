@@ -1,14 +1,26 @@
 import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
+import { authHeaders } from "../../access";
 
 export default function PendingOrders({ setPage, setPassData }: any) {
     const [orders, setOrders] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [canPostInvoices] = useState(() => {
+        try {
+            const user = JSON.parse(localStorage.getItem("erp_user") || "null");
+            return !!user?.invoice_post_access
+                || (Array.isArray(user?.privileges) && user.privileges.includes("draft-invoices"));
+        } catch {
+            return false;
+        }
+    });
 
     useEffect(() => {
         const fetchOrders = async () => {
             try {
-                const res = await fetch(`${API_URL}/api/sales-orders/pending`);
+                const res = await fetch(`${API_URL}/api/sales-orders/pending`, {
+                    headers: authHeaders()
+                });
                 const data = await res.json();
                 if (data.success) {
                     setOrders(data.orders);
@@ -37,7 +49,10 @@ export default function PendingOrders({ setPage, setPassData }: any) {
         if (!window.confirm("Are you sure you want to completely cancel this order and release all requested stock?")) return;
 
         try {
-            const res = await fetch(`${API_URL}/api/sales-orders/${orderId}/cancel`, { method: "POST" });
+            const res = await fetch(`${API_URL}/api/sales-orders/${orderId}/cancel`, {
+                method: "POST",
+                headers: authHeaders()
+            });
             const data = await res.json();
             if (data.success) {
                 alert("Order successfully cancelled and stock released.");
@@ -54,9 +69,11 @@ export default function PendingOrders({ setPage, setPassData }: any) {
         <div className="form-container" style={{ maxWidth: '1200px', margin: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h2 className="form-title">Pending Sales Orders</h2>
-                <button type="button" className="btn-secondary" onClick={() => setPage("sales-order")}>
-                    + New Sales Order
-                </button>
+                {!canPostInvoices && (
+                    <button type="button" className="btn-secondary" onClick={() => setPage("sales-order")}>
+                        + New Sales Order
+                    </button>
+                )}
             </div>
 
             {loading ? <p>Loading pending orders...</p> : (
@@ -70,13 +87,13 @@ export default function PendingOrders({ setPage, setPassData }: any) {
                                 <th style={{ padding: '12px', textAlign: 'left' }}>PO Num</th>
                                 <th style={{ padding: '12px', textAlign: 'right' }}>Grand Total</th>
                                 <th style={{ padding: '12px', textAlign: 'center' }}>Status</th>
-                                <th style={{ padding: '12px', textAlign: 'center' }}>Actions</th>
+                                {canPostInvoices && <th style={{ padding: '12px', textAlign: 'center' }}>Actions</th>}
                             </tr>
                         </thead>
                         <tbody>
                             {orders.length === 0 && (
                                 <tr>
-                                    <td colSpan={7} style={{ textAlign: 'center', padding: '15px' }}>No pending orders found.</td>
+                                    <td colSpan={canPostInvoices ? 7 : 6} style={{ textAlign: 'center', padding: '15px' }}>No pending orders found.</td>
                                 </tr>
                             )}
                             {orders.map(order => (
@@ -91,14 +108,16 @@ export default function PendingOrders({ setPage, setPassData }: any) {
                                             {order.status}
                                         </span>
                                     </td>
-                                    <td style={{ padding: '12px', textAlign: 'center', display: 'flex', gap: '10px', justifyContent: 'center' }}>
-                                        <button className="btn-primary" style={{ padding: '6px 12px', fontSize: '12px' }} onClick={() => handleCreateInvoice(order)}>
-                                            Create Invoice
-                                        </button>
-                                        <button className="btn-secondary" style={{ padding: '6px 12px', fontSize: '12px', backgroundColor: '#fee2e2', color: '#ef4444', borderColor: '#fca5a5' }} onClick={() => handleCancelOrder(order.id)}>
-                                            Cancel
-                                        </button>
-                                    </td>
+                                    {canPostInvoices && (
+                                        <td style={{ padding: '12px', textAlign: 'center', display: 'flex', gap: '10px', justifyContent: 'center' }}>
+                                            <button className="btn-primary" style={{ padding: '6px 12px', fontSize: '12px' }} onClick={() => handleCreateInvoice(order)}>
+                                                Create Invoice
+                                            </button>
+                                            <button className="btn-secondary" style={{ padding: '6px 12px', fontSize: '12px', backgroundColor: '#fee2e2', color: '#ef4444', borderColor: '#fca5a5' }} onClick={() => handleCancelOrder(order.id)}>
+                                                Cancel
+                                            </button>
+                                        </td>
+                                    )}
                                 </tr>
                             ))}
                         </tbody>

@@ -171,7 +171,8 @@ export default function SalesOrder({ setPage }: any) {
             const data = await res.json();
             if (data.success) {
                 alert(`Order saved successfully! Order Number: ${data.orderNumber}`);
-                window.location.reload();
+                if (setPage) setPage("pending-orders");
+                else window.location.reload();
             } else {
                 alert(data.message || "Failed to save order");
             }

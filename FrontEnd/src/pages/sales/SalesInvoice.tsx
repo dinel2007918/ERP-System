@@ -249,7 +249,7 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
         setOrderItems(updated);
     };
 
-    const saveInvoice = async (mode: 'order' | 'save') => {
+    const saveInvoice = async () => {
         if (!selectedCustomer) return alert("Select a customer first");
         if (orderItems.length === 0) return alert("Add at least one item to invoice");
         if (orderItems.some(item => !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0)) {
@@ -258,8 +258,6 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
         if (shippingStatus === "SHIPPED" && !shippingMethod) {
             return alert("Select a shipping method before marking the invoice shipped.");
         }
-
-        const isDraft = mode === 'order';
 
         setIsSaving(true);
         const payload = {
@@ -275,7 +273,7 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
             shippingMethod: shippingStatus === "SHIPPED" ? shippingMethod : null,
             shippingStatus,
             shippingRemarks: shippingStatus === "SHIPPED" ? shippingRemarks : null,
-            status: isDraft ? 'DRAFT' : 'POSTED',
+            status: 'POSTED',
             items: orderItems.map(item => ({ ...item, quantity: Number(item.quantity) }))
         };
 
@@ -287,31 +285,12 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
             });
             const data = await res.json();
             if (data.success) {
-                if (isDraft) {
-                    if (hasPostAccess) {
-                        if (setPage) setPage("draft-invoices");
-                    } else {
-                        alert("Invoice order submitted for approval.");
-                        setSelectedCustomer(null);
-                        setCustomerSearch("");
-                        setPoNumber("");
-                        setNote("");
-                        setOrderItems([]);
-                        setAmountPaid("");
-                        setShippingMethod("Company Delivery");
-                        setShippingStatus("TO_SHIP");
-                        setShippingRemarks("");
-                        setSourceOrder(null);
-                    }
+                if (setPage) {
+                    if (setPassData) setPassData({ invoiceId: data.invoiceId });
+                    setPage("invoice-print");
                 } else {
-                    // SAVE: go to print page
-                    if (setPage) {
-                        if (setPassData) setPassData({ invoiceId: data.invoiceId });
-                        setPage("invoice-print");
-                    } else {
-                        alert(`Invoice posted successfully! Number: ${data.invoiceNumber}`);
-                        window.location.reload();
-                    }
+                    alert(`Invoice posted successfully! Number: ${data.invoiceNumber}`);
+                    window.location.reload();
                 }
             } else {
                 alert(data.message || "Failed to save invoice");
@@ -542,29 +521,19 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
                     </div>
                 )}
 
-                {/* ORDER and SAVE buttons — always visible */}
-                <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
-                    <button
-                        type="button"
-                        className="btn-secondary"
-                        style={{ padding: '15px 40px', fontSize: '16px', backgroundColor: '#64748b', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
-                        onClick={() => saveInvoice('order')}
-                        disabled={isSaving}
-                    >
-                        {isSaving ? "Saving..." : "ORDER"}
-                    </button>
-                    {hasPostAccess && (
+                {hasPostAccess && (
+                    <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
                         <button
                             type="button"
                             className="btn-primary"
                             style={{ padding: '15px 40px', fontSize: '16px', cursor: 'pointer' }}
-                            onClick={() => saveInvoice('save')}
+                            onClick={saveInvoice}
                             disabled={isSaving}
                         >
                             {isSaving ? "Saving..." : "SAVE"}
                         </button>
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
         </div>
     );
