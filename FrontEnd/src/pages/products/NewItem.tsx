@@ -409,6 +409,7 @@ export default function AddItem() {
                         <input
                             type="number"
                             min="0"
+                            max="99999999.99"
                             step="any"
                             className="form-input"
                             placeholder="0"
@@ -423,6 +424,7 @@ export default function AddItem() {
                             <label>Cost</label>
                             <input
                                 type="number"
+                                step="0.01"
                                 className="form-input"
                                 placeholder="0.00"
                                 value={cost}
@@ -436,6 +438,7 @@ export default function AddItem() {
                         <label>Sale Price</label>
                         <input
                             type="number"
+                            step="0.01"
                             className="form-input"
                             placeholder="0.00"
                             value={salePrice}
@@ -452,6 +455,7 @@ export default function AddItem() {
                             <label>1st Discount</label>
                             <input
                                 type="number"
+                                step="0.01"
                                 className="form-input"
                                 placeholder="0.00"
                                 value={discount1}
@@ -464,6 +468,7 @@ export default function AddItem() {
                             <label>2nd Discount</label>
                             <input
                                 type="number"
+                                step="0.01"
                                 className="form-input"
                                 placeholder="0.00"
                                 value={discount2}
@@ -476,6 +481,7 @@ export default function AddItem() {
                             <label>3rd Discount</label>
                             <input
                                 type="number"
+                                step="0.01"
                                 className="form-input"
                                 placeholder="0.00"
                                 value={discount3}

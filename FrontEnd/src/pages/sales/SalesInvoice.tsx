@@ -1,4 +1,5 @@
 import { API_URL } from "../../api";
+import { authHeaders } from "../../access";
 import { useState, useEffect } from "react";
 
 export default function SalesInvoice({ passData, setPassData, setPage }: any) {
@@ -19,6 +20,7 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
     const [itemSearch, setItemSearch] = useState("");
     const [itemResults, setItemResults] = useState<any[]>([]);
     const [showItemDropdown, setShowItemDropdown] = useState(false);
+    const [itemSearchError, setItemSearchError] = useState("");
 
     const [orderItems, setOrderItems] = useState<any[]>([]);
     const [discountTier, setDiscountTier] = useState<"discount1" | "discount2" | "discount3">("discount1");
@@ -89,7 +91,9 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
     const loadFromOrder = async (orderId: number) => {
         setIsConverting(true);
         try {
-            const res = await fetch(`${API_URL}/api/sales-orders/${orderId}`);
+            const res = await fetch(`${API_URL}/api/sales-orders/${orderId}`, {
+                headers: authHeaders()
+            });
             const data = await res.json();
             if (data.success) {
                 setSourceOrder(data.order);
@@ -149,7 +153,10 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
         setShowCustDropdown(true);
 
         try {
-            const res = await fetch(`${API_URL}/api/customers/search?q=${val}`);
+            const query = new URLSearchParams({ q: val });
+            const res = await fetch(`${API_URL}/api/customers/search?${query}`, {
+                headers: authHeaders()
+            });
             const data = await res.json();
             setCustomerResults(Array.isArray(data) ? data : []);
         } catch (e) { }
@@ -159,19 +166,24 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
         if (sourceOrder) return; // Strict: Don't allow adding unauthorized items to an explicit Sales Order Invoice
         const val = e.target.value.toUpperCase();
         setItemSearch(val);
+        setItemSearchError("");
 
         if (val.length > 0) {
             setShowItemDropdown(true);
             try {
                 const query = new URLSearchParams({ q: val });
-                const res = await fetch(`${API_URL}/api/newItem/search?${query}`);
+                const res = await fetch(`${API_URL}/api/newItem/search?${query}`, {
+                    headers: authHeaders()
+                });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message || "Item search failed.");
 
                 const results = Array.isArray(data.items) ? data.items : [];
                 const enriched = await Promise.all(results.map(async (itm: any) => {
                     try {
-                        const stRes = await fetch(`${API_URL}/api/sales-orders/stock/${encodeURIComponent(itm.Item_Code)}`);
+                        const stRes = await fetch(`${API_URL}/api/sales-orders/stock/${encodeURIComponent(itm.Item_Code)}`, {
+                            headers: authHeaders()
+                        });
                         if (stRes.ok) {
                             const stData = await stRes.json();
                             return { ...itm, availableStock: stData.available || 0 };
@@ -183,11 +195,14 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
                 }));
                 setItemResults(enriched);
             } catch (error) {
-                console.error("Item search failed:", error instanceof Error ? error.message : "UNKNOWN");
+                const message = error instanceof Error ? error.message : "Unable to search items.";
+                console.error("Item search failed:", message);
+                setItemSearchError(message);
                 setItemResults([]);
             }
         } else {
             setShowItemDropdown(false);
+            setItemResults([]);
         }
     };
 
@@ -267,7 +282,7 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
         try {
             const res = await fetch(`${API_URL}/api/sales-invoices`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify(payload)
             });
             const data = await res.json();
@@ -433,6 +448,14 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
                                     </div>
                                 ))}
                             </div>
+                        )}
+                        {showItemDropdown && itemSearchError && (
+                            <div role="alert" style={{ color: '#b91c1c', marginTop: '6px' }}>
+                                {itemSearchError}
+                            </div>
+                        )}
+                        {showItemDropdown && !itemSearchError && itemResults.length === 0 && itemSearch.length > 0 && (
+                            <div style={{ color: '#64748b', marginTop: '6px' }}>No items found.</div>
                         )}
                     </div>
                 )}

@@ -1,5 +1,6 @@
 import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
+import { authHeaders } from "../../access";
 
 export default function SalesOrder({ setPage }: any) {
     const [customerSearch, setCustomerSearch] = useState("");
@@ -49,7 +50,10 @@ export default function SalesOrder({ setPage }: any) {
         setShowCustDropdown(true);
 
         try {
-            const res = await fetch(`${API_URL}/api/customers/search?q=${val}`);
+            const query = new URLSearchParams({ q: val });
+            const res = await fetch(`${API_URL}/api/customers/search?${query}`, {
+                headers: authHeaders()
+            });
             const data = await res.json();
             setCustomerResults(Array.isArray(data) ? data : []);
         } catch (e) { }
@@ -75,14 +79,18 @@ export default function SalesOrder({ setPage }: any) {
             setShowItemDropdown(true);
             try {
                 const query = new URLSearchParams({ q: val });
-                const res = await fetch(`${API_URL}/api/newItem/search?${query}`);
+                const res = await fetch(`${API_URL}/api/newItem/search?${query}`, {
+                    headers: authHeaders()
+                });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message || "Item search failed.");
 
                 // Fetch strictly available stock for each
                 const results = Array.isArray(data.items) ? data.items : [];
                 const enriched = await Promise.all(results.map(async (itm: any) => {
-                    const stRes = await fetch(`${API_URL}/api/sales-orders/stock/${encodeURIComponent(itm.Item_Code)}`);
+                    const stRes = await fetch(`${API_URL}/api/sales-orders/stock/${encodeURIComponent(itm.Item_Code)}`, {
+                        headers: authHeaders()
+                    });
                     const stData = await stRes.json();
                     return { ...itm, availableStock: stData.available || 0 };
                 }));
@@ -157,7 +165,7 @@ export default function SalesOrder({ setPage }: any) {
         try {
             const res = await fetch(`${API_URL}/api/sales-orders`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify(payload)
             });
             const data = await res.json();

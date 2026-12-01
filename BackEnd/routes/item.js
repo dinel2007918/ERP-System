@@ -5,16 +5,29 @@ import crypto from "crypto";
 import { hasUserAccess } from "../authMiddleware.js";
 const router = express.Router();
 const queryAsync = util.promisify(db.query).bind(db);
+const SEARCH_QUERY_TIMEOUT_MS = 10000;
 
-function parseNonNegativeNumber(value) {
+function querySearchAsync(sql, params) {
+    return queryAsync({ sql, timeout: SEARCH_QUERY_TIMEOUT_MS }, params);
+}
+
+function parseNonNegativeNumber(value, maxValue = 9999999999.99) {
     const number = typeof value === "number"
         ? value
         : typeof value === "string" && value.trim() !== ""
             ? Number(value)
             : Number.NaN;
-    return Number.isFinite(number) && number >= 0 && number <= 9999999999.99
+    return Number.isFinite(number) && number >= 0 && number <= maxValue
         ? number
         : null;
+}
+
+function logItemError(context, error) {
+    console.error(`${context}:`, {
+        code: error?.code || "UNKNOWN",
+        sqlMessage: error?.sqlMessage || null,
+        stack: error?.stack || null
+    });
 }
 
 async function generateNextItemCode(queryable, brandCode) {
@@ -36,13 +49,20 @@ async function attachOemMappings(items) {
     if (items.length === 0) return items;
     const itemCodes = items.map(item => item.Item_Code);
     const placeholders = itemCodes.map(() => "?").join(", ");
-    const mappings = await queryAsync(`
-        SELECT op.item_code, b.id AS brand_id, b.brand_code, b.brand_name, op.part_number
-        FROM item_oem_parts op
-        JOIN brands b ON b.id = op.brand_id
-        WHERE op.item_code IN (${placeholders})
-        ORDER BY b.brand_name, op.part_number
-    `, itemCodes);
+    let mappings;
+    try {
+        mappings = await querySearchAsync(`
+            SELECT op.item_code, b.id AS brand_id, b.brand_code, b.brand_name, op.part_number
+            FROM item_oem_parts op
+            JOIN brands b ON b.id = op.brand_id
+            WHERE op.item_code IN (${placeholders})
+            ORDER BY b.brand_name, op.part_number
+        `, itemCodes);
+    } catch (error) {
+        if (!isMissingOemTable(error)) throw error;
+        return items.map(item => ({ ...item, oemMappings: [] }));
+    }
+
     const byItemCode = new Map();
     for (const mapping of mappings) {
         const group = byItemCode.get(mapping.item_code) || [];
@@ -99,6 +119,12 @@ function withoutCost(item) {
     return itemWithoutCost;
 }
 
+function isMissingOemTable(error) {
+    const isMissingTableError = error?.code === "ER_NO_SUCH_TABLE" || error?.errno === 1146;
+    const message = `${error?.sqlMessage || ""} ${error?.message || ""}`.toLowerCase();
+    return isMissingTableError && message.includes("item_oem_parts");
+}
+
 // Search items (for autocomplete in Item Inquiry)
 router.get("/search", async (req, res) => {
     try {
@@ -116,7 +142,7 @@ router.get("/search", async (req, res) => {
             return res.status(400).json({ success: false, items: [], message: "Invalid brand filter." });
         }
 
-        const query = `
+        const buildSearchQuery = includeOem => `
             SELECT DISTINCT i.Item_Code, i.Product_ID, i.Description, i.Cost, i.sale_price,
                    i.\`1st_discount\`, i.\`2st_discount\`, i.\`3st_discount\`,
                    i.stock_quantity, 'Main Warehouse' AS warehouse_name, legacy_brand.brand_name AS legacy_brand_name,
@@ -131,54 +157,65 @@ router.get("/search", async (req, res) => {
             LEFT JOIN brands legacy_brand ON legacy_brand.brand_code = i.brand
             WHERE (
                 ? = ''
-                OR i.Item_Code LIKE ?
-                OR i.Product_ID LIKE ?
-                OR i.Description LIKE ?
-                OR i.brand LIKE ?
-                OR legacy_brand.brand_name LIKE ?
-                OR EXISTS (
+                OR LOWER(i.Item_Code) LIKE LOWER(?)
+                OR LOWER(i.Product_ID) LIKE LOWER(?)
+                OR LOWER(i.Description) LIKE LOWER(?)
+                OR LOWER(i.brand) LIKE LOWER(?)
+                OR LOWER(legacy_brand.brand_name) LIKE LOWER(?)
+                ${includeOem ? `OR EXISTS (
                     SELECT 1 FROM item_oem_parts search_oem
-                    WHERE search_oem.item_code = i.Item_Code AND search_oem.part_number LIKE ?
-                )
+                    WHERE search_oem.item_code = i.Item_Code AND LOWER(search_oem.part_number) LIKE LOWER(?)
+                )` : ""}
             )
             AND (? = '' OR UPPER(i.Description) REGEXP ?)
-            AND (? = '' OR i.Item_Code LIKE ?)
-            AND (? = '' OR i.Product_ID LIKE ?)
-            AND (
+            AND (? = '' OR LOWER(i.Item_Code) LIKE LOWER(?))
+            AND (? = '' OR LOWER(i.Product_ID) LIKE LOWER(?))
+            AND ${includeOem ? `(
                 ? = ''
                 OR EXISTS (
                     SELECT 1 FROM item_oem_parts part_oem
-                    WHERE part_oem.item_code = i.Item_Code AND part_oem.part_number LIKE ?
+                    WHERE part_oem.item_code = i.Item_Code AND LOWER(part_oem.part_number) LIKE LOWER(?)
                 )
-            )
-            AND (
+            )` : `? = ''`}
+            AND ${includeOem ? `(
                 ? IS NULL
                 OR legacy_brand.id = ?
                 OR EXISTS (
                     SELECT 1 FROM item_oem_parts filter_oem
                     WHERE filter_oem.item_code = i.Item_Code AND filter_oem.brand_id = ?
                 )
-            )
+            )` : `(? IS NULL OR legacy_brand.id = ?)`}
             ORDER BY
                 CASE WHEN ? = '' THEN 0 ELSE REGEXP_INSTR(UPPER(i.Description), ?) END,
                 i.Description, i.Item_Code
+            LIMIT 50
         `;
-        const results = await queryAsync(query, [
-            q, searchParam, searchParam, searchParam, searchParam, searchParam, searchParam,
+        const buildSearchParams = includeOem => [
+            q, searchParam, searchParam, searchParam, searchParam, searchParam,
+            ...(includeOem ? [searchParam] : []),
             description, descriptionRegex,
             itemCode, `%${itemCode}%`,
             productId, `%${productId}%`,
-            partNumber, `%${partNumber}%`,
-            brandId, brandId, brandId,
+            partNumber,
+            ...(includeOem ? [`%${partNumber}%`] : []),
+            brandId, brandId,
+            ...(includeOem ? [brandId] : []),
             description, descriptionRegex
-        ]);
+        ];
+        let results;
+        try {
+            results = await querySearchAsync(buildSearchQuery(true), buildSearchParams(true));
+        } catch (error) {
+            if (!isMissingOemTable(error)) throw error;
+            results = await querySearchAsync(buildSearchQuery(false), buildSearchParams(false));
+        }
         const products = await attachOemMappings(results);
         const items = hasUserAccess(req.user, 'cost_price_access')
             ? products
             : products.map(withoutCost);
         res.json({ success: true, items });
     } catch (err) {
-        console.error("Item search failed:", err.code || "UNKNOWN");
+        logItemError("Item search failed", err);
         res.status(500).json({ success: false, items: [], message: "Unable to search items." });
     }
 });
@@ -256,24 +293,6 @@ router.get("/report/:itemCode", async (req, res) => {
     }
 });
 
-router.get("/create-table", (req, res) => {
-    const query = `
-    CREATE TABLE IF NOT EXISTS customers (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        customer_code VARCHAR(50) NOT NULL UNIQUE,
-        customer_name VARCHAR(100) NOT NULL,
-        contact_number VARCHAR(15),
-        email VARCHAR(100),
-        address VARCHAR(255),
-        discount_tier VARCHAR(20) DEFAULT 'None',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    );`;
-    db.query(query, (err) => {
-        if (err) return res.send(err.message);
-        res.send("Table created!");
-    });
-});
-
 // Recall item by Product ID
 router.get("/recall/:productId", async (req, res) => {
     const product_id = req.params.productId;
@@ -290,7 +309,7 @@ router.get("/recall/:productId", async (req, res) => {
         const responseItem = hasUserAccess(req.user, 'cost_price_access') ? item : withoutCost(item);
         res.json({ success: true, item: responseItem });
     } catch (err) {
-        console.error("Item recall failed:", err.code || "UNKNOWN");
+        logItemError("Item recall failed", err);
         res.status(500).json({ success: false, message: "Unable to load item." });
     }
 });
@@ -314,6 +333,9 @@ router.post("/next-item-code", async (req, res) => {
             return res.status(404).json({ success: false, message: "Brand not found." });
         }
         const itemCode = await generateNextItemCode(db.promise(), brandCode);
+        if (itemCode.length > 30) {
+            return res.status(400).json({ success: false, message: "Generated item code exceeds the 30-character limit." });
+        }
         return res.json({ success: true, itemCode });
     } catch (err) {
         console.error("Item code generation failed:", err.code || "UNKNOWN");
@@ -393,6 +415,10 @@ router.post("/", async (req, res) => {
         }
         if (!Item_Code) {
             Item_Code = await generateNextItemCode(connection, Brand);
+            if (Item_Code.length > 30) {
+                await connection.rollback();
+                return res.status(400).json({ success: false, message: "Generated item code exceeds the 30-character limit." });
+            }
         }
         if (!Product_ID) Product_ID = Item_Code;
         if (!Product_ID || Product_ID.length > 20) {
@@ -418,10 +444,10 @@ router.post("/", async (req, res) => {
         const first_discount = canModifyDiscounts ? submittedDiscounts[0] : (existing?.["1st_discount"] ?? 0);
         const second_discount = canModifyDiscounts ? submittedDiscounts[1] : (existing?.["2st_discount"] ?? 0);
         const third_discount = canModifyDiscounts ? submittedDiscounts[2] : (existing?.["3st_discount"] ?? 0);
-        const initialStock = parseNonNegativeNumber(data.initialStock);
+        const initialStock = parseNonNegativeNumber(data.initialStock, 99999999.99);
         if (!existing && initialStock === null) {
             await connection.rollback();
-            return res.status(400).json({ success: false, message: "Initial stock must be a valid non-negative quantity." });
+            return res.status(400).json({ success: false, message: "Initial stock must be a valid quantity up to 99999999.99." });
         }
 
         const resolvedBrands = [];
@@ -457,7 +483,11 @@ router.post("/", async (req, res) => {
         }
         if (mappingsProvided) {
             if (existing) {
-                await connection.query("DELETE FROM item_oem_parts WHERE item_code = ?", [Item_Code]);
+                try {
+                    await connection.query("DELETE FROM item_oem_parts WHERE item_code = ?", [Item_Code]);
+                } catch (error) {
+                    if (!(mappings.length === 0 && isMissingOemTable(error))) throw error;
+                }
             }
             for (let index = 0; index < mappings.length; index += 1) {
                 const partNumber = mappings[index].partNumber.trim().toUpperCase();
@@ -475,17 +505,23 @@ router.post("/", async (req, res) => {
             productId: Product_ID
         });
     } catch (err) {
+        logItemError("Item save failed", err);
         if (connection) {
             try {
                 await connection.rollback();
             } catch (rollbackError) {
-                console.error("Item transaction rollback failed:", rollbackError.code || "UNKNOWN");
+                logItemError("Item transaction rollback failed", rollbackError);
             }
+        }
+        if (isMissingOemTable(err)) {
+            return res.status(503).json({
+                success: false,
+                message: "OEM mappings are unavailable because the OEM mapping table is not configured."
+            });
         }
         if (err.code === "ER_DUP_ENTRY") {
             return res.status(409).json({ success: false, message: "The item code, product ID, or OEM part number is already in use." });
         }
-        console.error("Item save failed:", err.code || "UNKNOWN");
         res.status(500).json({ success: false, message: "Unable to save item." });
     } finally {
         if (connection) connection.release();

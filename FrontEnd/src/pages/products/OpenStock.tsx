@@ -1,5 +1,6 @@
 import { API_URL } from "../../api";
 import { useState } from "react";
+import { authHeaders } from "../../access";
 
 export default function OpenStock() {
     const [searchTerm, setSearchTerm] = useState("");
@@ -22,7 +23,9 @@ export default function OpenStock() {
             setShowSearchDropdown(true);
             try {
                 const query = new URLSearchParams({ q: val });
-                const res = await fetch(`${API_URL}/api/newItem/search?${query}`);
+                const res = await fetch(`${API_URL}/api/newItem/search?${query}`, {
+                    headers: authHeaders()
+                });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message || "Item search failed.");
                 setSearchResults(Array.isArray(data.items) ? data.items : []);
@@ -61,7 +64,7 @@ export default function OpenStock() {
         try {
             const response = await fetch(`${API_URL}/api/stock/open`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify({ itemCode, quantity, reason })
             });
 
