@@ -106,7 +106,8 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
                 setNote(`Invoice generated from ${data.order.order_number}`);
 
                 // Load un-invoiced items
-                const mappedItems = data.items.map((i: any) => {
+                const orderLines = Array.isArray(data.items) ? data.items : [];
+                const mappedItems = orderLines.map((i: any) => {
                     const remainingQty = parseFloat(i.ordered_quantity) - parseFloat(i.invoiced_quantity);
                     return {
                         orderItemId: i.id, // For tracking reservation conversion
@@ -162,10 +163,13 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
         if (val.length > 0) {
             setShowItemDropdown(true);
             try {
-                const res = await fetch(`${API_URL}/api/newItem/search?q=${val}`);
+                const query = new URLSearchParams({ q: val });
+                const res = await fetch(`${API_URL}/api/newItem/search?${query}`);
                 const data = await res.json();
+                if (!res.ok) throw new Error(data.message || "Item search failed.");
 
-                const enriched = await Promise.all(data.items.map(async (itm: any) => {
+                const results = Array.isArray(data.items) ? data.items : [];
+                const enriched = await Promise.all(results.map(async (itm: any) => {
                     try {
                         const stRes = await fetch(`${API_URL}/api/sales-orders/stock/${encodeURIComponent(itm.Item_Code)}`);
                         if (stRes.ok) {
@@ -177,9 +181,10 @@ export default function SalesInvoice({ passData, setPassData, setPage }: any) {
                     }
                     return { ...itm, availableStock: 0 };
                 }));
-                setItemResults(enriched || []);
-            } catch (e) {
-                console.error("Item search completely failed", e);
+                setItemResults(enriched);
+            } catch (error) {
+                console.error("Item search failed:", error instanceof Error ? error.message : "UNKNOWN");
+                setItemResults([]);
             }
         } else {
             setShowItemDropdown(false);

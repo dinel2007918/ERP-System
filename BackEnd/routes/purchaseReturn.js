@@ -117,7 +117,7 @@ router.post("/", async (req, res) => {
             await connection.query(`
                 INSERT INTO stock_movements (item_code, movement_type, quantity_change, quantity_after, reason, reference_id)
                 VALUES (?, 'purchase_return', ?, ?, 'PURCHASE_RETURN (TO SUPPLIER)', ?)
-            `, [it.itemCode, qty, newStockBalance, returnNumber]);
+            `, [it.itemCode, -qty, newStockBalance, returnNumber]);
         }
 
         await connection.commit();

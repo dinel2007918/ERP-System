@@ -69,19 +69,23 @@ export default function PurchaseInvoiceReturn() {
         const fetchItems = async () => {
             if (itemSearch.trim().length > 1) {
                 try {
-                    const res = await fetch(`${API_URL}/api/newItem/search?q=${itemSearch}`, {
+                    const query = new URLSearchParams({ q: itemSearch.trim() });
+                    const res = await fetch(`${API_URL}/api/newItem/search?${query}`, {
                         headers: authHeaders()
                     });
                     const data = await res.json();
-                    if (data && Array.isArray(data.items)) {
-                        setItemResults(data.items);
-                        setShowItemDropdown(true);
-                    }
-                } catch (e) {
-                    console.error(e);
+                    if (!res.ok) throw new Error(data.message || "Item search failed.");
+                    const results = Array.isArray(data.items) ? data.items : [];
+                    setItemResults(results);
+                    setShowItemDropdown(results.length > 0);
+                } catch (error) {
+                    console.error("Purchase return item search failed:", error instanceof Error ? error.message : "UNKNOWN");
+                    setItemResults([]);
+                    setShowItemDropdown(false);
                 }
             } else {
                 setShowItemDropdown(false);
+                setItemResults([]);
             }
         };
         const delay = setTimeout(fetchItems, 300);

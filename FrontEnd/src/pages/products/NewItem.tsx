@@ -36,14 +36,25 @@ export default function AddItem() {
 
     const [hasCostAccess] = useState(() => hasAccess(getSessionUser(), "cost_price_access"));
     const [canModifyDiscounts] = useState(() => hasAccess(getSessionUser(), "max_disc_modify"));
+    const [brandsError, setBrandsError] = useState("");
+    const [searchError, setSearchError] = useState("");
     const primaryBrandCode = brandCode;
 
     //load the excisting brands from the database
     useEffect(() => {
         fetch(`${API_URL}/api/brands`, { headers: authHeaders() })
-            .then(Response => Response.json())
+            .then(async response => {
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || "Unable to load brands.");
+                return data;
+            })
             .then(data => {
-                setBrands(data);
+                setBrands(Array.isArray(data) ? data : []);
+                setBrandsError("");
+            })
+            .catch(error => {
+                setBrands([]);
+                setBrandsError(error instanceof Error ? error.message : "Unable to load brands.");
             });
 
     }, []);
@@ -61,19 +72,17 @@ export default function AddItem() {
                 headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify({ brandCode: primaryBrandCode })
             })
-                .then(res => res.json())
-                .then(data => {
-                    if (data.itemCode) {
-                        setItemcode(data.itemCode);
-                    } else if (data.error) {
-                        alert("Error generating code: " + data.error);
-                        setItemcode("");
+                .then(async response => {
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.message || "Unable to generate item code.");
+                    if (typeof data.itemCode !== "string" || !data.itemCode) {
+                        throw new Error("The item code API returned an invalid response.");
                     }
+                    setItemcode(data.itemCode);
                 })
-                .catch(err => {
-                    console.error("Failed to fetch next item code:", err);
-                    alert("Failed to connect to the server to generate Item Code.");
+                .catch(error => {
                     setItemcode("");
+                    alert(error instanceof Error ? error.message : "Failed to connect to generate Item Code.");
                 })
                 .finally(() => {
                     setIsGenerating(false);
@@ -122,16 +131,22 @@ export default function AddItem() {
         if (val.length > 0) {
             setShowSearchDropdown(true);
             try {
-                const res = await fetch(`${API_URL}/api/newItem/search?q=${val}`, {
+                const query = new URLSearchParams({ q: val });
+                const res = await fetch(`${API_URL}/api/newItem/search?${query}`, {
                     headers: authHeaders()
                 });
                 const data = await res.json();
-                setSearchResults(data.items || []);
+                if (!res.ok) throw new Error(data.message || "Item search failed.");
+                setSearchResults(Array.isArray(data.items) ? data.items : []);
+                setSearchError("");
             } catch (error) {
-                console.error("Item search failed:", error);
+                setSearchResults([]);
+                setSearchError(error instanceof Error ? error.message : "Item search failed.");
             }
         } else {
             setShowSearchDropdown(false);
+            setSearchResults([]);
+            setSearchError("");
         }
     };
 
@@ -145,7 +160,7 @@ export default function AddItem() {
         }
 
         try {
-            const response = await fetch(`${API_URL}/api/newItem/recall/${idToRecall}`, {
+            const response = await fetch(`${API_URL}/api/newItem/recall/${encodeURIComponent(idToRecall)}`, {
                 headers: authHeaders()
             });
             const data = await response.json();
@@ -158,7 +173,7 @@ export default function AddItem() {
             const item = data.item;
             setBrandCode(item.brand || "");
             setBrandSearchTerm(item.legacy_brand_name || item.brand || "");
-            const recalledMappings = (item.oemMappings || []).map((mapping: any) => ({
+            const recalledMappings = (Array.isArray(item.oemMappings) ? item.oemMappings : []).map((mapping: any) => ({
                 brandId: String(mapping.brandId),
                 newBrandName: "",
                 newBrandMode: false,
@@ -207,6 +222,7 @@ export default function AddItem() {
             discount1,
             discount2,
             discount3,
+            updateExisting: Boolean(recalledItemCode),
             oemMappings: oemMappings.map(mapping => ({
                 brandId: mapping.brandId || null,
                 brandName: mapping.newBrandName,
@@ -232,7 +248,7 @@ export default function AddItem() {
                 // but actually, just setting it to empty will show that it failed. 
                 // A safer way is to just let them click 'Save' again (we could auto-regenerate it, 
                 // but telling the user exactly what's up is fine per plan).
-                setItemcode("");
+                if (!recalledItemCode) setItemcode("");
                 return;
             }
 
@@ -241,9 +257,7 @@ export default function AddItem() {
                 return;
             }
 
-            console.log("item Response:", data);
-            console.log("Item submitted:", item);
-            alert("Item added successfully!");
+            alert(data.message || "Item saved successfully.");
         } catch (error) {
             console.error("Error saving item:", error);
             alert("Failed to save. Please make sure the backend server is running.");
@@ -286,6 +300,7 @@ export default function AddItem() {
     return (
         <div className="form-container">
             <h2 className="form-title">New Item Form</h2>
+            {brandsError && <p role="alert" style={{ color: "#b91c1c" }}>{brandsError}</p>}
             <form onSubmit={handleSubmit} className="premium-form">
 
                 <div className="form-grid">
@@ -321,6 +336,7 @@ export default function AddItem() {
                                         ))}
                                 </div>
                             )}
+                            {searchError && <p role="alert" style={{ color: "#b91c1c" }}>{searchError}</p>}
                         </div>
                     </div>
 

@@ -11,7 +11,7 @@ async function getAvailableStock(connection, itemCode) {
     const physicalQuantity = parseFloat(itemRows[0].stock_quantity) || 0;
 
     const [resRows] = await connection.query(`
-        SELECT COALESCE(SUM(reserved_quantity - released_quantity), 0) AS total_reserved 
+        SELECT COALESCE(SUM(reserved_quantity - COALESCE(released_quantity, 0)), 0) AS total_reserved
         FROM stock_reservations 
         WHERE item_code = ? AND status IN ('RESERVED', 'PARTIALLY_RELEASED')
     `, [itemCode]);

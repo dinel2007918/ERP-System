@@ -113,7 +113,7 @@ export default function ReturnPrint({ returnId, setPage }: any) {
                             </tr>
                         </thead>
                         <tbody>
-                            {items && items.map((itm: any, index: number) => (
+                            {(Array.isArray(items) ? items : []).map((itm: any, index: number) => (
                                 <tr key={index} style={{ borderBottom: '1px solid #e2e8f0' }}>
                                     <td style={{ padding: '12px 8px', color: '#1e293b' }}>{itm.item_code}</td>
                                     <td style={{ padding: '12px 8px', color: '#334155' }}>{itm.item_name}</td>

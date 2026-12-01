@@ -108,7 +108,7 @@ export default function InvoicePrint({ invoiceId, onBack }: { invoiceId: string,
                         </tr>
                     </thead>
                     <tbody>
-                        {invoice.items && invoice.items.map((item: any, idx: number) => (
+                        {(Array.isArray(invoice.items) ? invoice.items : []).map((item: any, idx: number) => (
                             <tr key={idx} style={{ borderBottom: '1px solid #f3f4f6' }}>
                                 <td style={{ padding: '12px', color: '#1f2937' }}>
                                     <strong>{item.item_code}</strong><br />

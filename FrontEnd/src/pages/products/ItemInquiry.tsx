@@ -22,7 +22,7 @@ export default function ItemInquiry() {
                 return response.json();
             })
             .then(data => {
-                if (!cancelled) setBrands(data);
+                if (!cancelled) setBrands(Array.isArray(data) ? data : []);
             })
             .catch(error => {
                 if (!cancelled) setBrandError(error.message);
@@ -50,9 +50,12 @@ export default function ItemInquiry() {
                 });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.message || data.error || "Unable to search items.");
-                if (!cancelled) setSearchResults(data.items || []);
+                if (!cancelled) setSearchResults(Array.isArray(data.items) ? data.items : []);
             } catch (error: any) {
-                if (!cancelled) setSearchError(error.message || "Unable to search items.");
+                if (!cancelled) {
+                    setSearchResults([]);
+                    setSearchError(error.message || "Unable to search items.");
+                }
             } finally {
                 if (!cancelled) setSearchLoading(false);
             }
@@ -138,7 +141,7 @@ export default function ItemInquiry() {
                                     <td style={{ padding: "10px" }}>{item.Item_Code}</td>
                                     <td style={{ padding: "10px" }}>{item.Description}</td>
                                     <td style={{ padding: "10px" }}>
-                                        {item.oemMappings?.length
+                                        {Array.isArray(item.oemMappings) && item.oemMappings.length
                                             ? item.oemMappings.map((mapping: any) => `${mapping.brandName} / ${mapping.partNumber}`).join(", ")
                                             : item.legacy_brand_name || "—"}
                                     </td>

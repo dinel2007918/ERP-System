@@ -52,18 +52,28 @@ export default function PurchaseInvoice() {
     useEffect(() => {
         const dly = setTimeout(() => {
             if (itemSearch.trim().length > 1) {
-                fetch(`${API_URL}/api/newItem/search?q=${itemSearch}`, {
+                const query = new URLSearchParams({ q: itemSearch.trim() });
+                fetch(`${API_URL}/api/newItem/search?${query}`, {
                     headers: authHeaders()
                 })
-                    .then(res => res.json())
+                    .then(async res => {
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.message || "Item search failed.");
+                        return data;
+                    })
                     .then(data => {
-                        if (data && Array.isArray(data.items)) {
-                            setItemResults(data.items);
-                            setShowItemDropdown(true);
-                        }
+                        const results = Array.isArray(data.items) ? data.items : [];
+                        setItemResults(results);
+                        setShowItemDropdown(results.length > 0);
+                    })
+                    .catch(error => {
+                        console.error("Purchase item search failed:", error instanceof Error ? error.message : "UNKNOWN");
+                        setItemResults([]);
+                        setShowItemDropdown(false);
                     });
             } else {
                 setShowItemDropdown(false);
+                setItemResults([]);
             }
         }, 300);
         return () => clearTimeout(dly);

@@ -98,7 +98,7 @@ export default function SalesCancel({ passData, setPage }: any) {
                             </tr>
                         </thead>
                         <tbody>
-                            {invoice.items.map((itm: any, idx: number) => (
+                            {(Array.isArray(invoice.items) ? invoice.items : []).map((itm: any, idx: number) => (
                                 <tr key={idx}>
                                     <td>{itm.item_code}</td>
                                     <td>{itm.item_name}</td>

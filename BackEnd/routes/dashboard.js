@@ -40,9 +40,9 @@ router.get("/stats", async (req, res) => {
 
         // 4. Daily Profit (Sales items linked to item cost)
         const [[dailyProfitRet]] = await connection.query(`
-            SELECT COALESCE(SUM(sii.line_total - (sii.quantity * i.cost)), 0) AS total 
+            SELECT COALESCE(SUM(sii.line_total - (sii.quantity * i.Cost)), 0) AS total
             FROM sales_invoice_items sii 
-            JOIN items i ON sii.item_code = i.item_code 
+            JOIN items i ON sii.item_code = i.Item_Code
             JOIN sales_invoices si ON sii.invoice_id = si.id 
             WHERE DATE(si.created_at) = CURDATE() AND si.status != 'CANCELED'
         `);
@@ -96,9 +96,9 @@ router.get("/stats", async (req, res) => {
 
         // Fetch Monthly Profit
         const [monthlyProfit] = await connection.query(`
-            SELECT DATE_FORMAT(si.created_at, '%Y-%m') AS month, SUM(sii.line_total - (sii.quantity * i.cost)) AS total 
+            SELECT DATE_FORMAT(si.created_at, '%Y-%m') AS month, SUM(sii.line_total - (sii.quantity * i.Cost)) AS total
             FROM sales_invoice_items sii 
-            JOIN items i ON sii.item_code = i.item_code 
+            JOIN items i ON sii.item_code = i.Item_Code
             JOIN sales_invoices si ON sii.invoice_id = si.id 
             WHERE si.created_at >= DATE_SUB(LAST_DAY(CURDATE()), INTERVAL 12 MONTH) AND si.status != 'CANCELED' 
             GROUP BY month

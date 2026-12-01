@@ -238,7 +238,8 @@ export default function SearchProduct() {
                             const salePrice = Number(item.sale_price || 0);
                             const brandNames = [
                                 item.legacy_brand_name,
-                                ...(item.oemMappings || []).map((mapping: any) => mapping.brandName)
+                                ...(Array.isArray(item.oemMappings) ? item.oemMappings : [])
+                                    .map((mapping: any) => mapping.brandName)
                             ]
                                 .filter(Boolean)
                                 .filter((name: string, nameIndex: number, names: string[]) =>
@@ -252,7 +253,7 @@ export default function SearchProduct() {
                                     <td>{item.Product_ID}</td>
                                     <td>{item.Item_Code}</td>
                                     <td>{item.stock_quantity ?? "—"}</td>
-                                    <td>{item.oemMappings?.length
+                                    <td>{Array.isArray(item.oemMappings) && item.oemMappings.length
                                         ? item.oemMappings.map((mapping: any) => mapping.partNumber).filter(Boolean).join(", ")
                                         : "—"}</td>
                                     <td style={{ textAlign: "right" }}>{formatPrice(salePrice)}</td>

@@ -125,11 +125,12 @@ router.post("/", async (req, res) => {
 
                 if (resRows.length > 0) {
                     const reservation = resRows[0];
-                    const activeReservedAmt = parseFloat(reservation.reserved_quantity) - parseFloat(reservation.released_quantity);
+                    const releasedQuantity = parseFloat(reservation.released_quantity) || 0;
+                    const activeReservedAmt = parseFloat(reservation.reserved_quantity) - releasedQuantity;
 
                     // The released amount increases by the amount we invoiced (qty). If we invoice more than reserved, just cap it or allow it. Usually we only invoice up to reserved.
                     const releaseAmount = Math.min(activeReservedAmt, qty);
-                    const newReleased = parseFloat(reservation.released_quantity) + releaseAmount;
+                    const newReleased = releasedQuantity + releaseAmount;
 
                     const newStatus = newReleased >= parseFloat(reservation.reserved_quantity) ? 'CONVERTED' : 'PARTIALLY_RELEASED';
 

@@ -74,17 +74,23 @@ export default function SalesOrder({ setPage }: any) {
         if (val.length > 0) {
             setShowItemDropdown(true);
             try {
-                const res = await fetch(`${API_URL}/api/newItem/search?q=${val}`);
+                const query = new URLSearchParams({ q: val });
+                const res = await fetch(`${API_URL}/api/newItem/search?${query}`);
                 const data = await res.json();
+                if (!res.ok) throw new Error(data.message || "Item search failed.");
 
                 // Fetch strictly available stock for each
-                const enriched = await Promise.all(data.items.map(async (itm: any) => {
-                    const stRes = await fetch(`${API_URL}/api/sales-orders/stock/${itm.Item_Code}`);
+                const results = Array.isArray(data.items) ? data.items : [];
+                const enriched = await Promise.all(results.map(async (itm: any) => {
+                    const stRes = await fetch(`${API_URL}/api/sales-orders/stock/${encodeURIComponent(itm.Item_Code)}`);
                     const stData = await stRes.json();
                     return { ...itm, availableStock: stData.available || 0 };
                 }));
-                setItemResults(enriched || []);
-            } catch (e) { }
+                setItemResults(enriched);
+            } catch (error) {
+                console.error("Item search failed:", error instanceof Error ? error.message : "UNKNOWN");
+                setItemResults([]);
+            }
         } else {
             setShowItemDropdown(false);
         }

@@ -1,47 +1,74 @@
 import express from "express";
 import db from "../dataBase.js";
-import util from "util";
 
 const router = express.Router();
-const queryAsync = util.promisify(db.query).bind(db);
 
 router.post("/open", async (req, res) => {
+    const { itemCode: rawItemCode, quantity, reason } = req.body || {};
+    const itemCode = typeof rawItemCode === "string" ? rawItemCode.trim() : "";
+    const qtyToAdd = typeof quantity === "number"
+        ? quantity
+        : typeof quantity === "string" && quantity.trim()
+            ? Number(quantity)
+            : Number.NaN;
+    const movementReason = typeof reason === "string" ? reason.trim() : "";
+
+    if (!itemCode || itemCode.length > 30) {
+        return res.status(400).json({ success: false, message: "A valid Item Code is required." });
+    }
+    if (!Number.isFinite(qtyToAdd) || qtyToAdd <= 0 || qtyToAdd > 9999999999.99) {
+        return res.status(400).json({ success: false, message: "Quantity must be a valid positive amount." });
+    }
+    if (movementReason.length > 255) {
+        return res.status(400).json({ success: false, message: "Reason must be 255 characters or fewer." });
+    }
+
+    let connection;
     try {
-        const { itemCode, quantity, reason } = req.body;
+        connection = await db.promise().getConnection();
+        await connection.beginTransaction();
 
-        if (!itemCode || !quantity) {
-            return res.status(400).json({ success: false, message: "Item Code and Quantity are required" });
-        }
-
-        const qtyToAdd = parseFloat(quantity);
-        if (isNaN(qtyToAdd) || qtyToAdd <= 0) {
-            return res.status(400).json({ success: false, message: "Quantity must be greater than 0" });
-        }
-
-        // 1. Fetch current quantity
-        const items = await queryAsync("SELECT stock_quantity FROM items WHERE Item_Code = ?", [itemCode]);
+        const [items] = await connection.query(
+            "SELECT stock_quantity FROM items WHERE Item_Code = ? FOR UPDATE",
+            [itemCode]
+        );
         if (items.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ success: false, message: "Item not found" });
         }
 
         const currentQty = parseFloat(items[0].stock_quantity) || 0;
         const newQty = currentQty + qtyToAdd;
+        if (!Number.isFinite(newQty) || newQty > 9999999999.99) {
+            await connection.rollback();
+            return res.status(400).json({ success: false, message: "Updated stock exceeds the supported quantity." });
+        }
 
-        // 2. Update Items table
-        await queryAsync("UPDATE items SET stock_quantity = ? WHERE Item_Code = ?", [newQty, itemCode]);
+        await connection.query(
+            "UPDATE items SET stock_quantity = ? WHERE Item_Code = ?",
+            [newQty, itemCode]
+        );
 
-        // 3. Log into stock_movements
-        await queryAsync(`
+        await connection.query(`
             INSERT INTO stock_movements 
             (item_code, movement_type, quantity_change, quantity_after, reason, movement_date)
             VALUES (?, 'opening_stock', ?, ?, ?, NOW())
-        `, [itemCode, qtyToAdd, newQty, reason || "Opening Balance/Adjustment"]);
+        `, [itemCode, qtyToAdd, newQty, movementReason || "Opening Balance/Adjustment"]);
 
+        await connection.commit();
         res.json({ success: true, message: "Opening stock added successfully!", newQuantity: newQty });
-
-    } catch (err) {
-        console.error("Open stock error: ", err);
-        res.status(500).json({ success: false, message: "Database error", detail: err.message });
+    } catch (error) {
+        if (connection) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error("Open stock rollback failed:", rollbackError.code || "UNKNOWN");
+            }
+        }
+        console.error("Open stock update failed:", error.code || "UNKNOWN");
+        res.status(500).json({ success: false, message: "Unable to update stock." });
+    } finally {
+        if (connection) connection.release();
     }
 });
 

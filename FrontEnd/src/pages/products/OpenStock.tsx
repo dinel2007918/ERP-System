@@ -4,6 +4,7 @@ import { useState } from "react";
 export default function OpenStock() {
     const [searchTerm, setSearchTerm] = useState("");
     const [searchResults, setSearchResults] = useState([]);
+    const [searchError, setSearchError] = useState("");
     const [showSearchDropdown, setShowSearchDropdown] = useState(false);
 
     const [itemCode, setItemCode] = useState("");
@@ -20,12 +21,20 @@ export default function OpenStock() {
         if (val.length > 0) {
             setShowSearchDropdown(true);
             try {
-                const res = await fetch(`${API_URL}/api/newItem/search?q=${val}`);
+                const query = new URLSearchParams({ q: val });
+                const res = await fetch(`${API_URL}/api/newItem/search?${query}`);
                 const data = await res.json();
-                setSearchResults(data.items || []);
-            } catch (e) { }
+                if (!res.ok) throw new Error(data.message || "Item search failed.");
+                setSearchResults(Array.isArray(data.items) ? data.items : []);
+                setSearchError("");
+            } catch (error) {
+                setSearchResults([]);
+                setSearchError(error instanceof Error ? error.message : "Item search failed.");
+            }
         } else {
             setShowSearchDropdown(false);
+            setSearchResults([]);
+            setSearchError("");
         }
     };
 
@@ -94,6 +103,7 @@ export default function OpenStock() {
                                 onBlur={() => setTimeout(() => setShowSearchDropdown(false), 200)}
                                 placeholder="Search by Code, Product ID, or Description..."
                             />
+                            {searchError && <p role="alert" style={{ color: "#b91c1c" }}>{searchError}</p>}
                             {showSearchDropdown && searchResults.length > 0 && (
                                 <div className="autocomplete-dropdown" style={{ top: '100%', position: 'absolute', width: '100%', zIndex: 20 }}>
                                     {searchResults.map((item: any) => {

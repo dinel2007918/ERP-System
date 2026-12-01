@@ -6,6 +6,17 @@ import { hasUserAccess } from "../authMiddleware.js";
 const router = express.Router();
 const queryAsync = util.promisify(db.query).bind(db);
 
+function parseNonNegativeNumber(value) {
+    const number = typeof value === "number"
+        ? value
+        : typeof value === "string" && value.trim() !== ""
+            ? Number(value)
+            : Number.NaN;
+    return Number.isFinite(number) && number >= 0 && number <= 9999999999.99
+        ? number
+        : null;
+}
+
 async function generateNextItemCode(queryable, brandCode) {
     const serialStart = brandCode.length + 1;
     const [results] = await queryable.query(`
@@ -14,33 +25,36 @@ async function generateNextItemCode(queryable, brandCode) {
         WHERE LEFT(Item_Code, ?) = ?
           AND SUBSTRING(Item_Code, ?) REGEXP '^[0-9]+$'
     `, [serialStart, brandCode.length, brandCode, serialStart]);
-    const nextSerial = results[0].maxSerial ? results[0].maxSerial + 1 : 1;
+    const nextSerial = Number(results[0].maxSerial || 0) + 1;
+    if (!Number.isSafeInteger(nextSerial)) {
+        throw new Error("The generated item serial exceeds the supported range.");
+    }
     return `${brandCode}${String(nextSerial).padStart(3, "0")}`;
 }
 
 async function attachOemMappings(items) {
     if (items.length === 0) return items;
-    const ids = items.map(item => item.id);
-    const placeholders = ids.map(() => "?").join(", ");
-    const [mappings] = await queryAsync(`
-        SELECT op.item_id, b.id AS brand_id, b.brand_code, b.brand_name, op.part_number
+    const itemCodes = items.map(item => item.Item_Code);
+    const placeholders = itemCodes.map(() => "?").join(", ");
+    const mappings = await queryAsync(`
+        SELECT op.item_code, b.id AS brand_id, b.brand_code, b.brand_name, op.part_number
         FROM item_oem_parts op
         JOIN brands b ON b.id = op.brand_id
-        WHERE op.item_id IN (${placeholders})
+        WHERE op.item_code IN (${placeholders})
         ORDER BY b.brand_name, op.part_number
-    `, ids);
-    const byItemId = new Map();
+    `, itemCodes);
+    const byItemCode = new Map();
     for (const mapping of mappings) {
-        const group = byItemId.get(mapping.item_id) || [];
+        const group = byItemCode.get(mapping.item_code) || [];
         group.push({
             brandId: mapping.brand_id,
             brandCode: mapping.brand_code,
             brandName: mapping.brand_name,
             partNumber: mapping.part_number
         });
-        byItemId.set(mapping.item_id, group);
+        byItemCode.set(mapping.item_code, group);
     }
-    return items.map(item => ({ ...item, oemMappings: byItemId.get(item.id) || [] }));
+    return items.map(item => ({ ...item, oemMappings: byItemCode.get(item.Item_Code) || [] }));
 }
 
 async function resolveBrand(connection, mapping) {
@@ -97,16 +111,16 @@ router.get("/search", async (req, res) => {
         // Match description terms only at word boundaries, then rank by the first match position.
         const descriptionRegex = `(^|[^[:alnum:]])${description.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").toUpperCase()}`;
         const rawBrandId = typeof req.query.brandId === "string" ? req.query.brandId : "";
-        const brandId = rawBrandId ? Number.parseInt(rawBrandId, 10) : null;
-        if (rawBrandId && (!Number.isInteger(brandId) || brandId <= 0)) {
-            return res.status(400).json({ success: false, message: "Invalid brand filter." });
+        const brandId = rawBrandId ? Number(rawBrandId) : null;
+        if (rawBrandId && (!Number.isSafeInteger(brandId) || brandId <= 0)) {
+            return res.status(400).json({ success: false, items: [], message: "Invalid brand filter." });
         }
 
         const query = `
-            SELECT DISTINCT i.id, i.Item_Code, i.Product_ID, i.Description, i.Cost, i.sale_price,
+            SELECT DISTINCT i.Item_Code, i.Product_ID, i.Description, i.Cost, i.sale_price,
                    i.\`1st_discount\`, i.\`2st_discount\`, i.\`3st_discount\`,
-                   i.stock_quantity, i.warehouse_name, legacy_brand.brand_name AS legacy_brand_name,
-                   (SELECT COALESCE(SUM(reserved_quantity - released_quantity), 0)
+                   i.stock_quantity, 'Main Warehouse' AS warehouse_name, legacy_brand.brand_name AS legacy_brand_name,
+                   (SELECT COALESCE(SUM(reserved_quantity - COALESCE(released_quantity, 0)), 0)
                     FROM stock_reservations
                     WHERE item_code = i.Item_Code AND status IN ('RESERVED', 'PARTIALLY_RELEASED')) AS reserved_stock,
                    (SELECT COALESCE(SUM(sii.quantity), 0)
@@ -120,10 +134,11 @@ router.get("/search", async (req, res) => {
                 OR i.Item_Code LIKE ?
                 OR i.Product_ID LIKE ?
                 OR i.Description LIKE ?
+                OR i.brand LIKE ?
                 OR legacy_brand.brand_name LIKE ?
                 OR EXISTS (
                     SELECT 1 FROM item_oem_parts search_oem
-                    WHERE search_oem.item_id = i.id AND search_oem.part_number LIKE ?
+                    WHERE search_oem.item_code = i.Item_Code AND search_oem.part_number LIKE ?
                 )
             )
             AND (? = '' OR UPPER(i.Description) REGEXP ?)
@@ -133,7 +148,7 @@ router.get("/search", async (req, res) => {
                 ? = ''
                 OR EXISTS (
                     SELECT 1 FROM item_oem_parts part_oem
-                    WHERE part_oem.item_id = i.id AND part_oem.part_number LIKE ?
+                    WHERE part_oem.item_code = i.Item_Code AND part_oem.part_number LIKE ?
                 )
             )
             AND (
@@ -141,7 +156,7 @@ router.get("/search", async (req, res) => {
                 OR legacy_brand.id = ?
                 OR EXISTS (
                     SELECT 1 FROM item_oem_parts filter_oem
-                    WHERE filter_oem.item_id = i.id AND filter_oem.brand_id = ?
+                    WHERE filter_oem.item_code = i.Item_Code AND filter_oem.brand_id = ?
                 )
             )
             ORDER BY
@@ -149,7 +164,7 @@ router.get("/search", async (req, res) => {
                 i.Description, i.Item_Code
         `;
         const results = await queryAsync(query, [
-            q, searchParam, searchParam, searchParam, searchParam, searchParam,
+            q, searchParam, searchParam, searchParam, searchParam, searchParam, searchParam,
             description, descriptionRegex,
             itemCode, `%${itemCode}%`,
             productId, `%${productId}%`,
@@ -161,10 +176,10 @@ router.get("/search", async (req, res) => {
         const items = hasUserAccess(req.user, 'cost_price_access')
             ? products
             : products.map(withoutCost);
-        res.json({ items });
+        res.json({ success: true, items });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: "Database error" });
+        console.error("Item search failed:", err.code || "UNKNOWN");
+        res.status(500).json({ success: false, items: [], message: "Unable to search items." });
     }
 });
 
@@ -191,7 +206,7 @@ router.get("/report/:itemCode", async (req, res) => {
 
         // Virtual Draft and Reserved
         const draftAgg = await queryAsync("SELECT COALESCE(SUM(sii.quantity), 0) as draft_qty FROM sales_invoice_items sii JOIN sales_invoices si ON sii.invoice_id = si.id WHERE sii.item_code = ? AND si.status = 'DRAFT'", [itemCode]);
-        const resAgg = await queryAsync("SELECT COALESCE(SUM(reserved_quantity - released_quantity), 0) as res_qty FROM stock_reservations WHERE item_code = ? AND status IN ('RESERVED', 'PARTIALLY_RELEASED')", [itemCode]);
+        const resAgg = await queryAsync("SELECT COALESCE(SUM(reserved_quantity - COALESCE(released_quantity, 0)), 0) as res_qty FROM stock_reservations WHERE item_code = ? AND status IN ('RESERVED', 'PARTIALLY_RELEASED')", [itemCode]);
 
         // 4. Detailed History (Invoices only as requested: Purchases on top, then Sales, sorted by date)
         const history = await queryAsync(`
@@ -236,8 +251,8 @@ router.get("/report/:itemCode", async (req, res) => {
                     : movement)
         });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: "Database error", detail: err.message });
+        console.error("Item report failed:", err.code || "UNKNOWN");
+        res.status(500).json({ success: false, message: "Unable to load item report." });
     }
 });
 
@@ -275,111 +290,164 @@ router.get("/recall/:productId", async (req, res) => {
         const responseItem = hasUserAccess(req.user, 'cost_price_access') ? item : withoutCost(item);
         res.json({ success: true, item: responseItem });
     } catch (err) {
-        console.error("Item recall error:", err);
-        res.status(500).json({ success: false, message: "Unable to load item.", detail: err.message });
+        console.error("Item recall failed:", err.code || "UNKNOWN");
+        res.status(500).json({ success: false, message: "Unable to load item." });
     }
 });
 
 // Generate the next sequential item code from the selected brand code.
 router.post("/next-item-code", async (req, res) => {
-    const brandCode = typeof req.body.brandCode === "string"
+    const brandCode = typeof req.body?.brandCode === "string"
         ? req.body.brandCode.trim().toUpperCase()
         : "";
 
-    if (!brandCode) {
-        return res.status(400).json({ error: "Missing required brandCode" });
+    if (!brandCode || brandCode.length > 20) {
+        return res.status(400).json({ success: false, message: "A valid brand code is required." });
     }
 
     try {
+        const [brands] = await db.promise().query(
+            "SELECT brand_code FROM brands WHERE brand_code = ?",
+            [brandCode]
+        );
+        if (brands.length === 0) {
+            return res.status(404).json({ success: false, message: "Brand not found." });
+        }
         const itemCode = await generateNextItemCode(db.promise(), brandCode);
-        return res.json({ itemCode });
+        return res.json({ success: true, itemCode });
     } catch (err) {
-        console.error("Item code generation error:", err);
-        return res.status(500).json({ error: "Database error while generating item code" });
+        console.error("Item code generation failed:", err.code || "UNKNOWN");
+        return res.status(500).json({ success: false, message: "Unable to generate item code." });
     }
 });
 
 // Save a new item
 router.post("/", async (req, res) => {
-    const data = req.body;
-    const Brand = (data.Brand || '').toUpperCase();
-    let Item_Code = (data.itemCode || '').toUpperCase();
-    const Description = (data.discription || data.Description || '').toUpperCase();
-    const sale_price = parseFloat(data.salePrice) || 0;
+    const data = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? req.body
+        : {};
+    const Brand = typeof data.Brand === "string" ? data.Brand.trim().toUpperCase() : "";
+    let Item_Code = typeof data.itemCode === "string" ? data.itemCode.trim().toUpperCase() : "";
+    const Description = typeof (data.discription ?? data.Description) === "string"
+        ? (data.discription ?? data.Description).trim().toUpperCase()
+        : "";
+    let Product_ID = typeof data.productId === "string" && data.productId.trim()
+        ? data.productId.trim().toUpperCase()
+        : "";
+    const sale_price = parseNonNegativeNumber(data.salePrice);
+    const updateExisting = data.updateExisting === true;
     const canAccessCosts = hasUserAccess(req.user, 'cost_price_access');
     const canModifyDiscounts = hasUserAccess(req.user, 'max_disc_modify');
     const mappingsProvided = Array.isArray(data.oemMappings);
     const mappings = mappingsProvided ? data.oemMappings : [];
+
     if (data.oemMappings !== undefined && !mappingsProvided) {
         return res.status(400).json({ success: false, message: "OEM mappings must be provided as a list." });
     }
-    if (!Description || !Brand || !Number.isFinite(sale_price) || sale_price < 0) {
+    if (!Brand || Brand.length > 20 || !Description || Description.length > 70
+        || (data.productId !== undefined && typeof data.productId !== "string")
+        || Product_ID.length > 20 || sale_price === null) {
         return res.status(400).json({ success: false, message: "Product name, brand, and a valid selling price are required." });
     }
-    if (mappings.some(mapping =>
-        !mapping || (!mapping.brandId && !(typeof mapping.brandName === "string" && mapping.brandName.trim()))
-        || typeof mapping.partNumber !== "string" || !mapping.partNumber.trim()
-    )) {
+    if (Item_Code.length > 30 || (updateExisting && !Item_Code)) {
+        return res.status(400).json({ success: false, message: "A valid item code is required." });
+    }
+
+    const mappingIsInvalid = mappings.some(mapping => {
+        if (!mapping || typeof mapping !== "object" || Array.isArray(mapping)) return true;
+        const hasBrandId = mapping.brandId !== null && mapping.brandId !== undefined && mapping.brandId !== "";
+        const hasBrandName = typeof mapping.brandName === "string" && mapping.brandName.trim().length > 0;
+        const validBrandId = Number.isSafeInteger(Number(mapping.brandId)) && Number(mapping.brandId) > 0;
+        return (hasBrandId ? !validBrandId : !hasBrandName)
+            || (hasBrandName && mapping.brandName.trim().length > 100)
+            || typeof mapping.partNumber !== "string"
+            || !mapping.partNumber.trim()
+            || mapping.partNumber.trim().length > 120;
+    });
+    if (mappingIsInvalid) {
         return res.status(400).json({ success: false, message: "Each optional OEM mapping must include a brand and part number." });
     }
 
-    const connection = await db.promise().getConnection();
+    const submittedCost = canAccessCosts ? parseNonNegativeNumber(data.cost) : 0;
+    const submittedDiscounts = canModifyDiscounts
+        ? [data.discount1, data.discount2, data.discount3].map(value =>
+            value === undefined || value === null || value === "" ? 0 : parseNonNegativeNumber(value)
+        )
+        : null;
+    if (submittedCost === null || (submittedDiscounts && submittedDiscounts.includes(null))) {
+        return res.status(400).json({ success: false, message: "Cost and discounts must be valid non-negative amounts." });
+    }
+
+    let connection;
     try {
+        connection = await db.promise().getConnection();
         await connection.beginTransaction();
+
+        const [brandRows] = await connection.query(
+            "SELECT id FROM brands WHERE brand_code = ? FOR UPDATE",
+            [Brand]
+        );
+        if (brandRows.length === 0) {
+            await connection.rollback();
+            return res.status(400).json({ success: false, message: "Select a valid brand before saving the item." });
+        }
         if (!Item_Code) {
-            const [brandRows] = await connection.query(
-                "SELECT id FROM brands WHERE brand_code = ? FOR UPDATE",
-                [Brand]
-            );
-            if (brandRows.length === 0) {
-                await connection.rollback();
-                return res.status(400).json({ success: false, message: "Select a valid brand before generating the item code." });
-            }
             Item_Code = await generateNextItemCode(connection, Brand);
         }
-        const Product_ID = (data.productId || Item_Code).toUpperCase();
+        if (!Product_ID) Product_ID = Item_Code;
+        if (!Product_ID || Product_ID.length > 20) {
+            await connection.rollback();
+            return res.status(400).json({ success: false, message: "A valid product ID of at most 20 characters is required." });
+        }
+
         const [existingItems] = await connection.query(
-            "SELECT id, Cost, stock_quantity, `1st_discount`, `2st_discount`, `3st_discount` FROM items WHERE Item_Code = ? FOR UPDATE",
+            "SELECT Cost, stock_quantity, `1st_discount`, `2st_discount`, `3st_discount` FROM items WHERE Item_Code = ? FOR UPDATE",
             [Item_Code]
         );
         const existing = existingItems[0];
-        const Cost = canAccessCosts ? (parseFloat(data.cost) || 0) : (existing?.Cost ?? 0);
-        const first_discount = canModifyDiscounts ? (parseFloat(data.discount1) || 0) : (existing?.["1st_discount"] ?? 0);
-        const second_discount = canModifyDiscounts ? (parseFloat(data.discount2) || 0) : (existing?.["2st_discount"] ?? 0);
-        const third_discount = canModifyDiscounts ? (parseFloat(data.discount3) || 0) : (existing?.["3st_discount"] ?? 0);
-        const initialStock = Number(data.initialStock);
-        if (!existing && (!Number.isFinite(initialStock) || initialStock < 0)) {
+        if (existing && !updateExisting) {
             await connection.rollback();
-            return res.status(400).json({ success: false, message: "Initial stock must be zero or greater." });
+            return res.status(409).json({ success: false, message: "This item code already exists. Recall the item before updating it." });
         }
+        if (!existing && updateExisting) {
+            await connection.rollback();
+            return res.status(404).json({ success: false, message: "The recalled item no longer exists. Search and recall it again." });
+        }
+
+        const Cost = canAccessCosts ? submittedCost : (existing?.Cost ?? 0);
+        const first_discount = canModifyDiscounts ? submittedDiscounts[0] : (existing?.["1st_discount"] ?? 0);
+        const second_discount = canModifyDiscounts ? submittedDiscounts[1] : (existing?.["2st_discount"] ?? 0);
+        const third_discount = canModifyDiscounts ? submittedDiscounts[2] : (existing?.["3st_discount"] ?? 0);
+        const initialStock = parseNonNegativeNumber(data.initialStock);
+        if (!existing && initialStock === null) {
+            await connection.rollback();
+            return res.status(400).json({ success: false, message: "Initial stock must be a valid non-negative quantity." });
+        }
+
         const resolvedBrands = [];
         for (const mapping of mappings) {
             resolvedBrands.push(await resolveBrand(connection, mapping));
         }
-        const query = `
-        INSERT INTO items 
-        (brand, Item_Code, Product_ID, Description, Cost, sale_price, stock_quantity, warehouse_name, \`1st_discount\`, \`2st_discount\`, \`3st_discount\`)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'Main Warehouse', ?, ?, ?)
-        ON DUPLICATE KEY UPDATE
-        Product_ID = VALUES(Product_ID),
-        Description = VALUES(Description),
-        Cost = VALUES(Cost),
-        sale_price = VALUES(sale_price),
-        brand = VALUES(brand),
-        \`1st_discount\` = VALUES(\`1st_discount\`),
-        \`2st_discount\` = VALUES(\`2st_discount\`),
-        \`3st_discount\` = VALUES(\`3st_discount\`)
-    `;
 
-        const values = [
-        Brand, Item_Code, Product_ID, Description, Cost, sale_price,
-            existing ? existing.stock_quantity : initialStock,
-            first_discount, second_discount, third_discount
-        ];
+        if (existing) {
+            await connection.query(`
+                UPDATE items
+                SET brand = ?, Product_ID = ?, Description = ?, Cost = ?, sale_price = ?,
+                    \`1st_discount\` = ?, \`2st_discount\` = ?, \`3st_discount\` = ?
+                WHERE Item_Code = ?
+            `, [Brand, Product_ID, Description, Cost, sale_price, first_discount, second_discount, third_discount, Item_Code]);
+        } else {
+            await connection.query(`
+                INSERT INTO items
+                    (brand, Item_Code, Product_ID, Description, Cost, sale_price, stock_quantity,
+                     \`1st_discount\`, \`2st_discount\`, \`3st_discount\`)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+                Brand, Item_Code, Product_ID, Description, Cost, sale_price, initialStock,
+                first_discount, second_discount, third_discount
+            ]);
+        }
 
-        await connection.query(query, values);
-        const [savedItems] = await connection.query("SELECT id FROM items WHERE Item_Code = ?", [Item_Code]);
-        const itemId = savedItems[0].id;
         if (!existing && initialStock > 0) {
             await connection.query(`
                 INSERT INTO stock_movements
@@ -388,26 +456,39 @@ router.post("/", async (req, res) => {
             `, [Item_Code, initialStock, initialStock, Item_Code]);
         }
         if (mappingsProvided) {
-            await connection.query("DELETE FROM item_oem_parts WHERE item_id = ?", [itemId]);
+            if (existing) {
+                await connection.query("DELETE FROM item_oem_parts WHERE item_code = ?", [Item_Code]);
+            }
             for (let index = 0; index < mappings.length; index += 1) {
                 const partNumber = mappings[index].partNumber.trim().toUpperCase();
                 await connection.query(
-                    "INSERT INTO item_oem_parts (item_id, brand_id, part_number) VALUES (?, ?, ?)",
-                    [itemId, resolvedBrands[index].id, partNumber]
+                    "INSERT INTO item_oem_parts (item_code, brand_id, part_number) VALUES (?, ?, ?)",
+                    [Item_Code, resolvedBrands[index].id, partNumber]
                 );
             }
         }
         await connection.commit();
-        res.json({ success: true, message: "Item securely added to database" });
+        res.json({
+            success: true,
+            message: existing ? "Item updated successfully." : "Item created successfully.",
+            itemCode: Item_Code,
+            productId: Product_ID
+        });
     } catch (err) {
-        if (connection.rollback) await connection.rollback();
+        if (connection) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error("Item transaction rollback failed:", rollbackError.code || "UNKNOWN");
+            }
+        }
         if (err.code === "ER_DUP_ENTRY") {
             return res.status(409).json({ success: false, message: "The item code, product ID, or OEM part number is already in use." });
         }
-        console.error("Database error while inserting item:", err);
-        res.status(500).json({ success: false, message: "Database error", detail: err.message });
+        console.error("Item save failed:", err.code || "UNKNOWN");
+        res.status(500).json({ success: false, message: "Unable to save item." });
     } finally {
-        connection.release();
+        if (connection) connection.release();
     }
 });
 
