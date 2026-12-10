@@ -329,7 +329,7 @@ export default function SalesOrder({ setPage }: any) {
                                 <strong>{grandTotal.toFixed(2)}</strong>
                             </div>
                             <button type="button" className="btn-primary" style={{ width: '100%', marginTop: '20px' }} onClick={saveOrder} disabled={isSaving}>
-                                {isSaving ? "Saving Order..." : "Confirm Reservation & Save Order"}
+                                {isSaving ? "Saving Order..." : "PLACE ORDER"}
                             </button>
                         </div>
                     </div>

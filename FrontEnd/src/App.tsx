@@ -129,7 +129,7 @@ function App() {
 
                     {/* sales */}
                     {page === "sales-order" && <SalesOrder setPage={setPage} />}
-                    {page === "pending-orders" && <PendingOrders setPage={setPage} setPassData={setPassData} />}
+                    {page === "pending-orders" && <PendingOrders setPage={setPage} />}
                     {page === "invoice" && <SalesInvoice setPage={setPage} passData={passData} setPassData={setPassData} />}
                     {page === "draft-invoices" && <DraftInvoices setPage={setPage} setPassData={setPassData} />}
                     {page === "to-ship" && <ToShip />}

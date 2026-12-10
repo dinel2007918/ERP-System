@@ -27,6 +27,19 @@ export function hasUserAccess(user, privilege) {
     return isAdminUser(user) || user?.[privilege] === true;
 }
 
+export function hasPrivilege(user, privilege) {
+    return isAdminUser(user) ||
+        user?.[privilege] === true ||
+        (Array.isArray(user?.privileges) && user.privileges.includes(privilege));
+}
+
+export const requirePrivilege = (...privileges) => (req, res, next) => {
+    if (!privileges.some((privilege) => hasPrivilege(req.user, privilege))) {
+        return res.status(403).json({ success: false, message: "Access Denied: Insufficient privileges." });
+    }
+    next();
+};
+
 export const requireAdmin = (req, res, next) => {
     if (!isAdminUser(req.user)) {
         return res.status(403).json({ success: false, message: "Access Denied: Administrator privileges required." });

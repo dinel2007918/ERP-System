@@ -31,8 +31,8 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
 
     const canAccess = (priv: string) => hasPriv(priv);
     const canSearchProducts = canAccess("search-product") || canAccess("item-inquiry");
-    const canCreateSalesOrder = canAccess("invoice") && !hasInvoicePostAccess;
-    const canViewPendingOrders = canAccess("invoice");
+    const canViewPendingOrders = canAccess("invoice") || hasInvoicePostAccess;
+    const canCreateSalesOrder = canViewPendingOrders;
 
     // Check if any granular keys in the block are authorized 
     const checkBlock = (keys: string[]) => keys.some(k => hasPriv(k));
@@ -59,7 +59,7 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
                 </>
             )}
 
-            {checkBlock(["invoice", "draft-invoices", "to-ship", "sales-management", "cashbill", "customerbill", "payment", "cash-refund", "payment-report"]) && (
+            {(checkBlock(["invoice", "draft-invoices", "to-ship", "sales-management", "cashbill", "customerbill", "payment", "cash-refund", "payment-report"]) || canViewPendingOrders) && (
                 <>
                     <button onClick={() => toggleMenu("sales")}>sales{openMenu === "sales" ? "▲" : "▼"}</button>
                     {openMenu === "sales" && (
@@ -67,7 +67,6 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
                             {canAccess("invoice") && hasInvoicePostAccess && <button onClick={() => setPage("invoice")}>Sales invoice</button>}
                             {canCreateSalesOrder && <button onClick={() => setPage("sales-order")}>Sales Order</button>}
                             {canViewPendingOrders && <button onClick={() => setPage("pending-orders")}>Pending Orders</button>}
-                            {(canAccess("draft-invoices") || hasInvoicePostAccess) && <button onClick={() => setPage("draft-invoices")}>Pending Invoices</button>}
                             {canAccess("to-ship") && <button onClick={() => setPage("to-ship")}>To Ship</button>}
                             {canAccess("sales-management") && <button onClick={() => setPage("sales-management")}>Sales Management</button>}
                             {canAccess("cashbill") && <button onClick={() => setPage("cashbill")}>Sales cancel</button>}

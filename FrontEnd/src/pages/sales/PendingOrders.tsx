@@ -2,9 +2,10 @@ import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 import { authHeaders } from "../../access";
 
-export default function PendingOrders({ setPage, setPassData }: any) {
+export default function PendingOrders({ setPage }: any) {
     const [orders, setOrders] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [acceptingOrderId, setAcceptingOrderId] = useState<number | null>(null);
     const [canPostInvoices] = useState(() => {
         try {
             const user = JSON.parse(localStorage.getItem("erp_user") || "null");
@@ -34,15 +35,69 @@ export default function PendingOrders({ setPage, setPassData }: any) {
         fetchOrders();
     }, []);
 
-    const handleCreateInvoice = (order: any) => {
-        // Pass the entire order object through props/context to auto-populate Sales Invoice
-        if (setPassData) {
-            setPassData({
-                source: "SALES_ORDER",
-                orderId: order.id
+    const handleAcceptOrder = async (order: any) => {
+        if (!window.confirm(`Accept order ${order.order_number} and create an invoice ready to ship?`)) return;
+
+        setAcceptingOrderId(order.id);
+        try {
+            const orderResponse = await fetch(`${API_URL}/api/sales-orders/${order.id}`, {
+                headers: authHeaders()
             });
+            const orderData = await orderResponse.json();
+            if (!orderResponse.ok || !orderData.success) {
+                throw new Error(orderData.message || "Failed to load order details.");
+            }
+
+            const items = (Array.isArray(orderData.items) ? orderData.items : [])
+                .map((item: any) => {
+                    const quantity = Number(item.ordered_quantity) - Number(item.invoiced_quantity || 0);
+                    const unitPrice = Number(item.unit_price) || 0;
+                    const discount = Number(item.discount) || 0;
+                    return {
+                        orderItemId: item.id,
+                        itemCode: item.item_code,
+                        quantity,
+                        unitPrice,
+                        discount,
+                        lineTotal: (unitPrice - discount) * quantity
+                    };
+                })
+                .filter((item: any) => item.quantity > 0);
+
+            if (items.length === 0) {
+                throw new Error("This order has no remaining items to invoice.");
+            }
+
+            const subtotal = items.reduce((sum: number, item: any) => sum + item.unitPrice * item.quantity, 0);
+            const discountTotal = items.reduce((sum: number, item: any) => sum + item.discount * item.quantity, 0);
+            const invoiceResponse = await fetch(`${API_URL}/api/sales-invoices`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", ...authHeaders() },
+                body: JSON.stringify({
+                    customerId: orderData.order.customer_id,
+                    orderId: orderData.order.id,
+                    subtotal,
+                    discountTotal,
+                    grandTotal: subtotal - discountTotal,
+                    amountPaid: 0,
+                    paymentMethod: "Cash",
+                    shippingStatus: "TO_SHIP",
+                    status: "POSTED",
+                    items
+                })
+            });
+            const invoiceData = await invoiceResponse.json();
+            if (!invoiceResponse.ok || !invoiceData.success) {
+                throw new Error(invoiceData.message || "Failed to accept order.");
+            }
+
+            setOrders(current => current.filter(item => item.id !== order.id));
+            alert(`Order accepted. Invoice ${invoiceData.invoiceNumber} is now in To Ship.`);
+        } catch (error) {
+            alert(error instanceof Error ? error.message : "Network error accepting order.");
+        } finally {
+            setAcceptingOrderId(null);
         }
-        setPage("invoice");
     };
 
     const handleCancelOrder = async (orderId: number) => {
@@ -110,8 +165,8 @@ export default function PendingOrders({ setPage, setPassData }: any) {
                                     </td>
                                     {canPostInvoices && (
                                         <td style={{ padding: '12px', textAlign: 'center', display: 'flex', gap: '10px', justifyContent: 'center' }}>
-                                            <button className="btn-primary" style={{ padding: '6px 12px', fontSize: '12px' }} onClick={() => handleCreateInvoice(order)}>
-                                                Create Invoice
+                                            <button className="btn-primary" style={{ padding: '6px 12px', fontSize: '12px' }} onClick={() => handleAcceptOrder(order)} disabled={acceptingOrderId === order.id}>
+                                                {acceptingOrderId === order.id ? "Accepting..." : "Accept Order"}
                                             </button>
                                             <button className="btn-secondary" style={{ padding: '6px 12px', fontSize: '12px', backgroundColor: '#fee2e2', color: '#ef4444', borderColor: '#fca5a5' }} onClick={() => handleCancelOrder(order.id)}>
                                                 Cancel

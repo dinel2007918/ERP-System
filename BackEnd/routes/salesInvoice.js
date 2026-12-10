@@ -1,5 +1,6 @@
 import express from "express";
 import db from "../dataBase.js";
+import { hasPrivilege, requirePrivilege } from "../authMiddleware.js";
 
 const router = express.Router();
 const promiseDb = db.promise();
@@ -62,6 +63,40 @@ router.post("/", async (req, res) => {
     const connection = await promiseDb.getConnection();
     try {
         await connection.beginTransaction();
+
+        if (orderId) {
+            const [orders] = await connection.query(
+                "SELECT customer_id, status FROM sales_orders WHERE id = ? FOR UPDATE",
+                [orderId]
+            );
+            if (orders.length === 0) throw new Error("Sales order not found.");
+            if (!["PENDING", "PARTIALLY_INVOICED"].includes(orders[0].status)) {
+                throw new Error(`Cannot invoice a ${orders[0].status} sales order.`);
+            }
+            if (Number(orders[0].customer_id) !== Number(customerId)) {
+                throw new Error("The invoice customer does not match the sales order.");
+            }
+
+            const [orderLines] = await connection.query(
+                "SELECT id, item_code, ordered_quantity, invoiced_quantity FROM sales_order_items WHERE sales_order_id = ? FOR UPDATE",
+                [orderId]
+            );
+            const requestedByLine = new Map();
+            for (const item of items) {
+                const orderLine = orderLines.find(line => Number(line.id) === Number(item.orderItemId));
+                if (!orderLine || orderLine.item_code !== item.itemCode) {
+                    throw new Error(`Item ${item.itemCode} does not belong to this sales order.`);
+                }
+
+                const quantity = Number(item.quantity);
+                const requestedQuantity = (requestedByLine.get(orderLine.id) || 0) + quantity;
+                const remainingQuantity = Number(orderLine.ordered_quantity) - Number(orderLine.invoiced_quantity);
+                if (!Number.isFinite(quantity) || quantity <= 0 || requestedQuantity > remainingQuantity) {
+                    throw new Error(`Invoice quantity exceeds the remaining quantity for ${item.itemCode}.`);
+                }
+                requestedByLine.set(orderLine.id, requestedQuantity);
+            }
+        }
 
         // Generate Invoice Number
         const [seqResult] = await connection.query("SELECT COUNT(*) as cnt FROM sales_invoices WHERE DATE(created_at) = CURDATE()");
@@ -289,7 +324,7 @@ router.get("/:id", async (req, res) => {
 });
 
 // PUT /api/sales-invoices/:id/cancel
-router.put("/:id/cancel", async (req, res) => {
+router.put("/:id/cancel", requirePrivilege("cashbill", "invoice_post_access", "draft-invoices"), async (req, res) => {
     const invoiceId = req.params.id;
     const connection = await promiseDb.getConnection();
     try {
@@ -315,6 +350,11 @@ router.put("/:id/cancel", async (req, res) => {
             await connection.query("UPDATE sales_invoices SET status = 'REJECTED', rejection_reason = ? WHERE id = ?", [reason, invoiceId]);
             await connection.commit();
             return res.json({ success: true, message: "Invoice order rejected." });
+        }
+
+        if (!hasPrivilege(req.user, "cashbill")) {
+            await connection.rollback();
+            return res.status(403).json({ success: false, message: "You do not have permission to cancel posted invoices." });
         }
 
         // 3. POSTED invoice — reverse physical stock

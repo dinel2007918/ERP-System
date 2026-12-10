@@ -1,5 +1,6 @@
 import { API_URL } from "../../api";
 import { useEffect, useState } from "react";
+import { authHeaders } from "../../access";
 
 export default function ToShip() {
     const [invoices, setInvoices] = useState<any[]>([]);
@@ -9,7 +10,9 @@ export default function ToShip() {
     const loadInvoices = async () => {
         setLoading(true);
         try {
-            const response = await fetch(`${API_URL}/api/sales-invoices/shipping`);
+            const response = await fetch(`${API_URL}/api/sales-invoices/shipping`, {
+                headers: authHeaders()
+            });
             const data = await response.json();
             if (data.success) setInvoices(data.invoices);
             else alert(data.message || "Failed to load invoices to ship.");
@@ -27,7 +30,7 @@ export default function ToShip() {
         try {
             const response = await fetch(`${API_URL}/api/sales-invoices/${invoice.id}/shipping`, {
                 method: "PUT",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify({
                     shippingMethod: invoice.shipping_method,
                     shippingRemarks: invoice.shipping_remarks,
