@@ -113,13 +113,15 @@ const PRIVILEGE_CATEGORIES = {
     "Sales": [
         { id: "invoice", name: "Sales Invoice" },
         { id: "draft-invoices", name: "Pending Invoices" },
-        { id: "to-ship", name: "To Ship" },
         { id: "sales-management", name: "Sales Management" },
         { id: "cashbill", name: "Sales Cancel" },
         { id: "customerbill", name: "Sales Return" },
         { id: "payment", name: "Sales Return Settle" },
         { id: "cash-refund", name: "Cash Refund" },
         { id: "payment-report", name: "Sales Report" }
+    ],
+    "Order Management": [
+        { id: "to-ship", name: "To Ship" }
     ],
     "Customers": [
         { id: "new-customer", name: "New Customer" },

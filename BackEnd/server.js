@@ -26,12 +26,23 @@ const app = express();
 
 const allowedOrigins = [
     "http://localhost:5173",
+    "http://127.0.0.1:5173",
     "https://erp-system-lake-eta.vercel.app",
     "https://erp-system-git-master-dinel2007918s-projects.vercel.app"
 ];
 
 app.use(cors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+        const isLocalDevelopmentOrigin =
+            process.env.NODE_ENV !== "production" &&
+            /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || "");
+
+        if (!origin || allowedOrigins.includes(origin) || isLocalDevelopmentOrigin) {
+            callback(null, true);
+        } else {
+            callback(new Error("Origin not allowed by CORS"));
+        }
+    },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true

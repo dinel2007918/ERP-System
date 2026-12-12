@@ -153,3 +153,57 @@
     border-bottom: 1px solid #e2e8f0;
     padding-bottom: 5px;
 }
+
+@media (max-width: 1024px) {
+    .dashboard-container {
+        padding: 24px;
+    }
+
+    .dashboard-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .metric-value {
+        font-size: 30px;
+    }
+}
+
+@media (max-width: 767px) {
+    .dashboard-container {
+        padding: 12px;
+        min-height: auto;
+    }
+
+    .dashboard-metrics {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .dashboard-header {
+        align-items: flex-start;
+    }
+
+    .dashboard-header h1 {
+        font-size: 22px;
+    }
+
+    .metric-content {
+        padding: 20px;
+    }
+
+    .metric-value {
+        font-size: 28px;
+        overflow-wrap: anywhere;
+    }
+
+    .dashboard-graph-panel {
+        padding: 14px;
+        overflow: hidden;
+    }
+
+    .graph-header {
+        margin-bottom: 14px;
+    }
+}

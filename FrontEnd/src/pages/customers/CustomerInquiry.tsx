@@ -11,11 +11,30 @@ export default function CustomerInquiry() {
     const [activeTab, setActiveTab] = useState("INVOICES");
     const [invoiceFilter, setInvoiceFilter] = useState("ALL");
 
+    const getInvoiceBalance = (invoice: any) => Math.max(0, Number(invoice.balance) || 0);
+
+    const getInvoiceWorkflowStatus = (invoice: any) => {
+        if (invoice.status === "CANCELED") return "CANCELED";
+        if (invoice.status === "DRAFT") return "PENDING APPROVAL";
+        if (invoice.status === "REJECTED") return "REJECTED";
+        if (invoice.status === "POSTED") return invoice.shipping_status === "SHIPPED" ? "SHIPPED" : "TO SHIP";
+        return invoice.status;
+    };
+
+    const getInvoicePaymentStatus = (invoice: any) => {
+        if (invoice.status !== "POSTED") return "-";
+        return getInvoiceBalance(invoice) > 0 ? "TO PAY" : "PAID";
+    };
+
     const filteredInvoices = (ledger?.invoices || []).filter((invoice: any) => {
-        if (invoiceFilter === "TO_SHIP" || invoiceFilter === "SHIPPED") {
-            return invoice.status === "POSTED" && invoice.shipping_status === invoiceFilter;
+        if (invoiceFilter === "ALL") return true;
+        if (invoiceFilter === "TO_PAY" || invoiceFilter === "PAID") {
+            return invoice.status === "POSTED" && getInvoicePaymentStatus(invoice) === invoiceFilter.replace("_", " ");
         }
-        return invoiceFilter === "ALL" || invoice.status === invoiceFilter;
+        if (invoiceFilter === "TO_SHIP" || invoiceFilter === "SHIPPED") {
+            return invoice.status === "POSTED" && getInvoiceWorkflowStatus(invoice) === invoiceFilter.replace("_", " ");
+        }
+        return invoice.status === invoiceFilter;
     });
 
     // Search mapping hook
@@ -168,12 +187,15 @@ export default function CustomerInquiry() {
                                         <option value="POSTED">Approved / posted</option>
                                         <option value="TO_SHIP">To ship</option>
                                         <option value="SHIPPED">Shipped</option>
+                                        <option value="TO_PAY">To pay</option>
+                                        <option value="PAID">Paid</option>
                                         <option value="REJECTED">Rejected</option>
+                                        <option value="CANCELED">Canceled</option>
                                     </select>
                                 </label>
                             </div>
                             <table className="custom-table">
-                                <thead><tr><th>Invoice #</th><th>Date</th><th style={{ textAlign: 'right' }}>Total</th><th style={{ textAlign: 'right' }}>Paid</th><th style={{ textAlign: 'right' }}>Balance</th><th>Invoice Status</th><th>Shipping</th></tr></thead>
+                                <thead><tr><th>Invoice #</th><th>Date</th><th style={{ textAlign: 'right' }}>Total</th><th style={{ textAlign: 'right' }}>Paid</th><th style={{ textAlign: 'right' }}>Balance</th><th>Invoice Status</th><th>Payment Status</th></tr></thead>
                                 <tbody>
                                     {filteredInvoices.map((inv: any) => (
                                         <tr key={inv.id}>
@@ -181,20 +203,28 @@ export default function CustomerInquiry() {
                                             <td>{new Date(inv.date).toLocaleDateString()}</td>
                                             <td style={{ textAlign: 'right' }}>{parseFloat(inv.grand_total).toFixed(2)}</td>
                                             <td style={{ textAlign: 'right' }}>{parseFloat(inv.amount_paid).toFixed(2)}</td>
-                                            <td style={{ textAlign: 'right', fontWeight: 'bold', color: (inv.grand_total - inv.amount_paid) > 0 ? '#b91c1c' : '#15803d' }}>
-                                                {parseFloat(inv.balance).toFixed(2)}
+                                            <td style={{ textAlign: 'right', fontWeight: 'bold', color: getInvoiceBalance(inv) > 0 ? '#b91c1c' : '#15803d' }}>
+                                                {getInvoiceBalance(inv).toFixed(2)}
                                             </td>
                                             <td>
                                                 <span style={{
                                                     padding: '4px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold',
-                                                    backgroundColor: inv.status === 'DRAFT' ? '#fef3c7' : inv.status === 'REJECTED' ? '#fee2e2' : '#dcfce7',
-                                                    color: inv.status === 'DRAFT' ? '#d97706' : inv.status === 'REJECTED' ? '#b91c1c' : '#166534'
+                                                    backgroundColor: ['PENDING APPROVAL', 'TO SHIP'].includes(getInvoiceWorkflowStatus(inv)) ? '#fef3c7' : ['REJECTED', 'CANCELED'].includes(getInvoiceWorkflowStatus(inv)) ? '#fee2e2' : '#dcfce7',
+                                                    color: ['PENDING APPROVAL', 'TO SHIP'].includes(getInvoiceWorkflowStatus(inv)) ? '#d97706' : ['REJECTED', 'CANCELED'].includes(getInvoiceWorkflowStatus(inv)) ? '#b91c1c' : '#166534'
                                                 }}>
-                                                    {inv.status}
+                                                    {getInvoiceWorkflowStatus(inv)}
                                                 </span>
                                                 {inv.rejection_reason && <div style={{ marginTop: '5px', color: '#b91c1c', fontSize: '12px' }}>{inv.rejection_reason}</div>}
                                             </td>
-                                            <td>{inv.status === 'POSTED' ? (inv.shipping_status || 'TO_SHIP') : '-'}</td>
+                                            <td>
+                                                <span style={{
+                                                    padding: '4px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold',
+                                                    backgroundColor: getInvoicePaymentStatus(inv) === 'TO PAY' ? '#ffedd5' : getInvoicePaymentStatus(inv) === 'PAID' ? '#dcfce7' : '#f1f5f9',
+                                                    color: getInvoicePaymentStatus(inv) === 'TO PAY' ? '#c2410c' : getInvoicePaymentStatus(inv) === 'PAID' ? '#166534' : '#64748b'
+                                                }}>
+                                                    {getInvoicePaymentStatus(inv)}
+                                                </span>
+                                            </td>
                                         </tr>
                                     ))}
                                     {filteredInvoices.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', color: '#64748b' }}>No invoices match this filter</td></tr>}

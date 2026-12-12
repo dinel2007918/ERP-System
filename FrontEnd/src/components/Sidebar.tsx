@@ -3,9 +3,11 @@ import { useState } from "react";
 type SidebarProps = {
     setPage: (page: string) => void;
     handleLogout: () => void;
+    isOpen: boolean;
+    onClose: () => void;
 };
 
-function Sidebar({ setPage, handleLogout }: SidebarProps) {
+function Sidebar({ setPage, handleLogout, isOpen, onClose }: SidebarProps) {
     const [openMenu, setOpenMenu] = useState<string | null>(null);
 
     const toggleMenu = (menu: string) => {
@@ -38,8 +40,11 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
     const checkBlock = (keys: string[]) => keys.some(k => hasPriv(k));
 
     return (
-        <div className="sidebar">
-            <h2>Menu</h2>
+        <div className={`sidebar${isOpen ? " sidebar-open" : ""}`}>
+            <div className="sidebar-header">
+                <h2>Menu</h2>
+                <button type="button" className="sidebar-close" onClick={onClose} aria-label="Close navigation menu">×</button>
+            </div>
             {hasDashboardAccess && (
                 <button onClick={() => setPage("dashboard")}>dashboard</button>
             )}
@@ -59,15 +64,25 @@ function Sidebar({ setPage, handleLogout }: SidebarProps) {
                 </>
             )}
 
-            {(checkBlock(["invoice", "draft-invoices", "to-ship", "sales-management", "cashbill", "customerbill", "payment", "cash-refund", "payment-report"]) || canViewPendingOrders) && (
+            {(canViewPendingOrders || canAccess("to-ship")) && (
+                <>
+                    <button onClick={() => toggleMenu("order-management")}>Order Management{openMenu === "order-management" ? "▲" : "▼"}</button>
+                    {openMenu === "order-management" && (
+                        <div className="submenu">
+                            {canCreateSalesOrder && <button onClick={() => setPage("sales-order")}>Sales Order</button>}
+                            {canViewPendingOrders && <button onClick={() => setPage("pending-orders")}>Pending Orders</button>}
+                            {canAccess("to-ship") && <button onClick={() => setPage("to-ship")}>To Ship</button>}
+                        </div>
+                    )}
+                </>
+            )}
+
+            {checkBlock(["invoice", "draft-invoices", "sales-management", "cashbill", "customerbill", "payment", "cash-refund", "payment-report"]) && (
                 <>
                     <button onClick={() => toggleMenu("sales")}>sales{openMenu === "sales" ? "▲" : "▼"}</button>
                     {openMenu === "sales" && (
                         <div className="submenu">
                             {canAccess("invoice") && hasInvoicePostAccess && <button onClick={() => setPage("invoice")}>Sales invoice</button>}
-                            {canCreateSalesOrder && <button onClick={() => setPage("sales-order")}>Sales Order</button>}
-                            {canViewPendingOrders && <button onClick={() => setPage("pending-orders")}>Pending Orders</button>}
-                            {canAccess("to-ship") && <button onClick={() => setPage("to-ship")}>To Ship</button>}
                             {canAccess("sales-management") && <button onClick={() => setPage("sales-management")}>Sales Management</button>}
                             {canAccess("cashbill") && <button onClick={() => setPage("cashbill")}>Sales cancel</button>}
                             {canAccess("customerbill") && <button onClick={() => setPage("customerbill")}>Sales return</button>}

@@ -50,7 +50,7 @@ export default function CustomerPayment() {
             const data = await res.json();
             if (data.success && data.ledger) {
                 // Filter exclusively for invoices that actually owe money
-                const unpaid = data.ledger.invoices.filter((i: any) => parseFloat(i.balance) > 0);
+                const unpaid = data.ledger.invoices.filter((i: any) => i.status === "POSTED" && parseFloat(i.balance) > 0);
                 setInvoices(unpaid);
 
                 // Reset allocations

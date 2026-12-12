@@ -116,3 +116,26 @@
     box-shadow: none;
     cursor: not-allowed;
 }
+
+@media (max-width: 480px) {
+    .login-matrix {
+        min-height: 100dvh;
+        height: auto;
+        width: 100%;
+        padding: 20px;
+    }
+
+    .login-card {
+        width: 100%;
+        max-width: 380px;
+        padding: 36px 24px;
+    }
+
+    .login-header {
+        margin-bottom: 26px;
+    }
+
+    .login-header h2 {
+        font-size: 24px;
+    }
+}

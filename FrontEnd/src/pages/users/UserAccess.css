@@ -171,3 +171,41 @@
     cursor: pointer;
     font-weight: bold;
 }
+
+@media (max-width: 767px) {
+    .user-management-container {
+        padding: 12px;
+    }
+
+    .tab-section {
+        padding: 14px;
+    }
+
+    .checkbox-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .user-table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .form-actions {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 420px) {
+    .checkbox-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tab-btn {
+        padding: 9px 10px;
+        font-size: 13px;
+    }
+}

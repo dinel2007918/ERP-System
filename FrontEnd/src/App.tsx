@@ -87,11 +87,21 @@ function App() {
     const [page, setPage] = useState("dashboard");
     const [passData, setPassData] = useState<any>(null); // For passing conversion data like Sales Order ID to Invoice
     const [authToken, setAuthToken] = useState<string | null>(null);
+    const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
     useEffect(() => {
         localStorage.removeItem("erp_session");
         localStorage.removeItem("erp_user");
     }, []);
+
+    useEffect(() => {
+        if (!isMobileNavOpen) return;
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape") setIsMobileNavOpen(false);
+        };
+        window.addEventListener("keydown", closeOnEscape);
+        return () => window.removeEventListener("keydown", closeOnEscape);
+    }, [isMobileNavOpen]);
 
     const handleLogout = async () => {
         try {
@@ -112,10 +122,21 @@ function App() {
 
     return (
         <div className="app">
-            <Sidebar setPage={setPage} handleLogout={handleLogout} />
+            {isMobileNavOpen && (
+                <div className="mobile-nav-backdrop" onClick={() => setIsMobileNavOpen(false)} />
+            )}
+            <Sidebar
+                setPage={nextPage => {
+                    setPage(nextPage);
+                    setIsMobileNavOpen(false);
+                }}
+                handleLogout={handleLogout}
+                isOpen={isMobileNavOpen}
+                onClose={() => setIsMobileNavOpen(false)}
+            />
 
             <div className="main-content">
-                <Header title={pageTitles[page] || "Dashboard"} />
+                <Header title={pageTitles[page] || "Dashboard"} onMenuToggle={() => setIsMobileNavOpen(true)} />
 
                 <div className="page-content">
                     {page === "dashboard" && <Dashboard />}

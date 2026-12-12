@@ -3,6 +3,7 @@ import db from "../dataBase.js";
 
 const router = express.Router();
 const promiseDb = db.promise();
+const ORDER_NUMBER_LOCK = "erp_sales_order_number";
 
 // Helper: Calculate Available Stock for an Item
 async function getAvailableStock(connection, itemCode) {
@@ -39,6 +40,7 @@ router.post("/", async (req, res) => {
     }
 
     const connection = await promiseDb.getConnection();
+    let orderNumberLockAcquired = false;
     try {
         await connection.beginTransaction();
 
@@ -50,10 +52,23 @@ router.post("/", async (req, res) => {
             }
         }
 
-        // Generate Order Number
-        const [seqResult] = await connection.query("SELECT COUNT(*) as cnt FROM sales_orders WHERE DATE(created_at) = CURDATE()");
-        const dailyCount = seqResult[0].cnt + 1;
-        const orderNumber = `SO-${new Date().getFullYear()}-${dailyCount.toString().padStart(6, '0')}`;
+        // Serialize sequence allocation so simultaneous orders cannot reuse a number.
+        const [lockResult] = await connection.query("SELECT GET_LOCK(?, 10) AS acquired", [ORDER_NUMBER_LOCK]);
+        if (Number(lockResult[0]?.acquired) !== 1) {
+            throw new Error("Could not allocate a sales order number. Please try again.");
+        }
+        orderNumberLockAcquired = true;
+
+        const [sequenceRows] = await connection.query(`
+            SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(order_number, '-', -1) AS UNSIGNED)), 0) AS last_sequence
+            FROM sales_orders
+            WHERE order_number REGEXP '^SO-[0-9]{4}-[0-9]+$'
+        `);
+        const lastSequence = Number(sequenceRows[0].last_sequence);
+        if (!Number.isSafeInteger(lastSequence)) {
+            throw new Error("Could not determine the next sales order number.");
+        }
+        const orderNumber = `SO-${new Date().getFullYear()}-${String(lastSequence + 1).padStart(6, '0')}`;
 
         // Insert Header
         const [orderResult] = await connection.query(`
@@ -86,7 +101,21 @@ router.post("/", async (req, res) => {
         console.error("Create SO failed:", err);
         res.status(400).json({ success: false, message: err.message || "Failed to create sales order" });
     } finally {
-        connection.release();
+        let destroyConnection = false;
+        if (orderNumberLockAcquired) {
+            try {
+                const [releaseResult] = await connection.query("SELECT RELEASE_LOCK(?) AS released", [ORDER_NUMBER_LOCK]);
+                if (Number(releaseResult[0]?.released) !== 1) {
+                    console.error("Failed to release the sales order number lock.");
+                    destroyConnection = true;
+                }
+            } catch (releaseError) {
+                console.error("Failed to release the sales order number lock:", releaseError);
+                destroyConnection = true;
+            }
+        }
+        if (destroyConnection) connection.destroy();
+        else connection.release();
     }
 });
 
@@ -110,9 +139,19 @@ router.get("/pending", async (req, res) => {
 router.get("/:id", async (req, res) => {
     try {
         const [orders] = await promiseDb.query(`
-            SELECT so.*, c.customer_name, c.customer_code, c.address, c.contact_number, c.discount_tier
+            SELECT so.*, c.customer_name, c.customer_code, c.address, c.contact_number, c.discount_tier, c.credit_limit,
+                   COALESCE(credit.customer_credit_amount, 0) AS customer_credit_amount,
+                   COALESCE(credit.credit_bill_count, 0) AS credit_bill_count
             FROM sales_orders so
             JOIN customers c ON so.customer_id = c.id
+            LEFT JOIN (
+                SELECT si.customer_id,
+                       SUM(GREATEST(si.grand_total - COALESCE(si.amount_paid, 0), 0)) AS customer_credit_amount,
+                       SUM(CASE WHEN si.grand_total - COALESCE(si.amount_paid, 0) > 0 THEN 1 ELSE 0 END) AS credit_bill_count
+                FROM sales_invoices si
+                WHERE si.status = 'POSTED'
+                GROUP BY si.customer_id
+            ) credit ON credit.customer_id = so.customer_id
             WHERE so.id = ?
         `, [req.params.id]);
 
