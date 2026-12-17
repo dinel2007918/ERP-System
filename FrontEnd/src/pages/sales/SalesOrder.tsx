@@ -1,6 +1,7 @@
 import { API_URL } from "../../api";
 import { useState, useEffect } from "react";
 import { authHeaders } from "../../access";
+import "./SalesOrder.css";
 
 export default function SalesOrder({ setPage }: any) {
     const [customerSearch, setCustomerSearch] = useState("");
@@ -197,7 +198,7 @@ export default function SalesOrder({ setPage }: any) {
             {/* Header section (Customer & Docs) */}
             <div className="form-section">
                 <h3 className="section-title">Order Info</h3>
-                <div className="form-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <div className="sales-order-customer">
                     <div className="form-group" style={{ position: 'relative', zIndex: 10 }}>
                         <label>Select Customer</label>
                         <input type="text" className="form-input" placeholder="Search by name or code..." value={customerSearch} onChange={handleCustomerSearch} onFocus={handleCustomerSearch} />
@@ -243,18 +244,15 @@ export default function SalesOrder({ setPage }: any) {
                             </div>
                         )}
                     </div>
-
+                </div>
+                <div className="sales-order-metadata">
                     <div className="form-group">
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
-                            <div>
-                                <label>PO Number (Cust Ref)</label>
-                                <input type="text" className="form-input" value={poNumber} onChange={e => setPoNumber(e.target.value)} />
-                            </div>
-                            <div>
-                                <label>Internal Note</label>
-                                <input type="text" className="form-input" value={note} onChange={e => setNote(e.target.value)} />
-                            </div>
-                        </div>
+                        <label>PO Number (Cust Ref)</label>
+                        <input type="text" className="form-input" value={poNumber} onChange={e => setPoNumber(e.target.value)} />
+                    </div>
+                    <div className="form-group">
+                        <label>Internal Note</label>
+                        <input type="text" className="form-input" value={note} onChange={e => setNote(e.target.value)} />
                     </div>
                 </div>
             </div>
@@ -262,8 +260,9 @@ export default function SalesOrder({ setPage }: any) {
             {/* Product selection */}
             <div className="form-section" style={{ marginTop: '20px' }}>
                 <h3 className="section-title">Add Items</h3>
-                <div className="form-group" style={{ position: 'relative', zIndex: 5, width: '50%' }}>
-                    <input type="text" className="form-input" placeholder="Search item code/ID/desc..." value={itemSearch} onChange={handleItemSearch} />
+                <div className="form-group sales-order-item-search" style={{ position: 'relative', zIndex: 5 }}>
+                    <label htmlFor="sales-order-item-search">Search Item</label>
+                    <input id="sales-order-item-search" type="text" className="form-input" placeholder="Search item code/ID/description..." value={itemSearch} onChange={handleItemSearch} />
                     {showItemDropdown && itemResults.length > 0 && (
                         <div className="autocomplete-dropdown" style={{ top: '100%', position: 'absolute', width: '100%', zIndex: 20 }}>
                             {itemResults.map(itm => (
@@ -275,63 +274,51 @@ export default function SalesOrder({ setPage }: any) {
                     )}
                 </div>
 
-                <div className="table-responsive" style={{ marginTop: '15px', overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '800px' }}>
-                        <thead style={{ backgroundColor: '#f1f5f9' }}>
-                            <tr>
-                                <th style={{ padding: '10px' }}>Item Code</th>
-                                <th style={{ padding: '10px' }}>Description</th>
-                                <th style={{ padding: '10px', textAlign: 'center' }}>Avail Stock</th>
-                                <th style={{ padding: '10px', width: '10%' }}>Quantity</th>
-                                <th style={{ padding: '10px', textAlign: 'right' }}>Unit Price</th>
-                                <th style={{ padding: '10px', textAlign: 'right' }}>Total</th>
-                                <th style={{ padding: '10px', textAlign: 'center' }}></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {orderItems.map((itm, idx) => (
-                                <tr key={itm.itemCode} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                                    <td style={{ padding: '10px' }}>{itm.itemCode}</td>
-                                    <td style={{ padding: '10px' }}>{itm.description}</td>
-                                    <td style={{ padding: '10px', textAlign: 'center', color: '#16a34a' }}>{itm.availableStock}</td>
-                                    <td style={{ padding: '10px' }}>
-                                        <input type="number" min="1" max={itm.availableStock} value={itm.quantity} onChange={(e) => updateItemQty(idx, e.target.value)} className="form-input" style={{ padding: '5px' }} />
-                                    </td>
-                                    <td style={{ padding: '10px', textAlign: 'right' }}>{itm.unitPrice.toFixed(2)}</td>
-                                    <td style={{ padding: '10px', textAlign: 'right', fontWeight: 'bold' }}>{itm.lineTotal.toFixed(2)}</td>
-                                    <td style={{ padding: '10px', textAlign: 'center' }}>
-                                        <button type="button" onClick={() => removeItem(idx)} style={{ color: 'red', border: 'none', background: 'none', cursor: 'pointer' }}>X</button>
-                                    </td>
-                                </tr>
-                            ))}
-                            {orderItems.length === 0 && (
-                                <tr>
-                                    <td colSpan={7} style={{ textAlign: 'center', padding: '15px', color: '#94a3b8' }}>No items added yet.</td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
+                <div className="sales-order-items-grid">
+                    {orderItems.map((itm, idx) => (
+                        <article key={itm.itemCode} className="sales-order-item-card">
+                            <div className="sales-order-item-heading">
+                                <div>
+                                    <strong>{itm.description}</strong>
+                                    <span>{itm.itemCode}</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="sales-order-remove-item"
+                                    onClick={() => removeItem(idx)}
+                                    aria-label={`Remove ${itm.description} from order`}
+                                >
+                                    Remove
+                                </button>
+                            </div>
+                            <div className="sales-order-item-info">
+                                <span>Available stock <strong>{itm.availableStock}</strong></span>
+                            </div>
+                            <div className="sales-order-item-footer">
+                                <label>
+                                    Quantity
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max={itm.availableStock}
+                                        value={itm.quantity}
+                                        onChange={e => updateItemQty(idx, e.target.value)}
+                                        className="form-input"
+                                    />
+                                </label>
+                            </div>
+                        </article>
+                    ))}
+                    {orderItems.length === 0 && (
+                        <div className="sales-order-items-empty">Search for an item above to add it to this order.</div>
+                    )}
                 </div>
 
                 {orderItems.length > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px' }}>
-                        <div style={{ border: '1px solid #e2e8f0', padding: '20px', borderRadius: '8px', minWidth: '300px', backgroundColor: '#f8fafc' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                                <span>Subtotal:</span>
-                                <strong>{subtotal.toFixed(2)}</strong>
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                                <span>Total Discount:</span>
-                                <strong>-{totalDiscount.toFixed(2)}</strong>
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '18px', borderTop: '2px solid #cbd5e1', paddingTop: '10px', marginTop: '10px' }}>
-                                <span>Grand Total:</span>
-                                <strong>{grandTotal.toFixed(2)}</strong>
-                            </div>
-                            <button type="button" className="btn-primary" style={{ width: '100%', marginTop: '20px' }} onClick={saveOrder} disabled={isSaving}>
-                                {isSaving ? "Saving Order..." : "PLACE ORDER"}
-                            </button>
-                        </div>
+                    <div className="sales-order-submit-row">
+                        <button type="button" className="btn-primary" onClick={saveOrder} disabled={isSaving}>
+                            {isSaving ? "Saving Order..." : "PLACE ORDER"}
+                        </button>
                     </div>
                 )}
             </div>

@@ -83,6 +83,7 @@ function Sidebar({ setPage, handleLogout, isOpen, onClose }: SidebarProps) {
                     {openMenu === "sales" && (
                         <div className="submenu">
                             {canAccess("invoice") && hasInvoicePostAccess && <button onClick={() => setPage("invoice")}>Sales invoice</button>}
+                            {canAccess("draft-invoices") && <button onClick={() => setPage("draft-invoices")}>Pending Invoices</button>}
                             {canAccess("sales-management") && <button onClick={() => setPage("sales-management")}>Sales Management</button>}
                             {canAccess("cashbill") && <button onClick={() => setPage("cashbill")}>Sales cancel</button>}
                             {canAccess("customerbill") && <button onClick={() => setPage("customerbill")}>Sales return</button>}
