@@ -1,8 +1,11 @@
 import { API_URL } from "../../api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { authHeaders } from "../../access";
+import "./SalesReport.css";
 
 type ReportRange = "daily" | "weekly" | "monthly" | "custom";
+type ReportType = "" | "cash-flow" | "sales-rep";
+type PaymentStatus = "ALL" | "PAID" | "UNPAID";
 
 function formatDate(date: Date) {
     return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -31,6 +34,7 @@ function formatAmount(amount: number | string | undefined) {
 
 export default function SalesReport() {
     const initialRange = getRange("monthly");
+    const [reportType, setReportType] = useState<ReportType>("");
     const [range, setRange] = useState<ReportRange>("monthly");
     const [startDate, setStartDate] = useState(initialRange.startDate);
     const [endDate, setEndDate] = useState(initialRange.endDate);
@@ -38,6 +42,33 @@ export default function SalesReport() {
     const [entries, setEntries] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
+    const [salesReps, setSalesReps] = useState<any[]>([]);
+    const [salesRepId, setSalesRepId] = useState("");
+    const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("ALL");
+    const [salesRepReport, setSalesRepReport] = useState<any>(null);
+
+    useEffect(() => {
+        if (reportType !== "sales-rep") return;
+        let isCurrent = true;
+
+        const loadSalesReps = async () => {
+            try {
+                const response = await fetch(`${API_URL}/api/sales-reports/sales-reps`, {
+                    headers: authHeaders()
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) {
+                    throw new Error(data.message || "Unable to load sales representatives.");
+                }
+                if (isCurrent) setSalesReps(data.salesReps);
+            } catch (loadError) {
+                if (isCurrent) setError(loadError instanceof Error ? loadError.message : "Unable to load sales representatives.");
+            }
+        };
+
+        loadSalesReps();
+        return () => { isCurrent = false; };
+    }, [reportType]);
 
     const [entryType, setEntryType] = useState<"INCOME" | "EXPENSE">("EXPENSE");
     const [category, setCategory] = useState("");
@@ -77,6 +108,33 @@ export default function SalesReport() {
             setEntries(entriesData.entries);
         } catch (loadError) {
             setError(loadError instanceof Error ? loadError.message : "Unable to load the report.");
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const loadSalesRepReport = async () => {
+        if (!startDate || !endDate || startDate > endDate) {
+            setError("Choose a valid date range.");
+            return;
+        }
+
+        setIsLoading(true);
+        setError("");
+        const query = new URLSearchParams({ startDate, endDate, paymentStatus });
+        if (salesRepId) query.set("salesRepId", salesRepId);
+
+        try {
+            const response = await fetch(`${API_URL}/api/sales-reports/sales-rep-invoices?${query}`, {
+                headers: authHeaders()
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Unable to load the sales representative report.");
+            }
+            setSalesRepReport(data);
+        } catch (loadError) {
+            setError(loadError instanceof Error ? loadError.message : "Unable to load the sales representative report.");
         } finally {
             setIsLoading(false);
         }
@@ -123,8 +181,30 @@ export default function SalesReport() {
     };
 
     return (
-        <div className="form-container" style={{ maxWidth: 1400, margin: "auto" }}>
-            <h2 className="form-title">Cash Flow Summary</h2>
+        <div className="form-container sales-reports-page" style={{ maxWidth: 1400, margin: "auto" }}>
+            <h2 className="form-title">Sales Reports</h2>
+            <section className="sales-report-selector">
+                <label htmlFor="sales-report-type">Report</label>
+                <select
+                    id="sales-report-type"
+                    className="form-input"
+                    value={reportType}
+                    onChange={event => {
+                        setReportType(event.target.value as ReportType);
+                        setReport(null);
+                        setSalesRepReport(null);
+                        setError("");
+                    }}
+                >
+                    <option value="">--Select--</option>
+                    <option value="cash-flow">Cash Flow Summary</option>
+                    <option value="sales-rep">Sales by Representative</option>
+                </select>
+            </section>
+
+            {reportType === "cash-flow" && (
+                <>
+            <h3 className="sales-report-heading">Cash Flow Summary</h3>
             <p style={{ marginBottom: 20, color: "#475569" }}>
                 Gross sales and returns are shown for reference. Cash totals use collected receipts and paid outflows,
                 so sales are not counted a second time when their payments arrive.
@@ -235,6 +315,111 @@ export default function SalesReport() {
                         </table>
                     </div>
                 </>
+            )}
+                </>
+            )}
+
+            {reportType === "sales-rep" && (
+                <section className="sales-rep-report">
+                    <div className="sales-rep-filters">
+                        <div className="form-group">
+                            <label>Sales Representative</label>
+                            <select className="form-input" value={salesRepId} onChange={event => setSalesRepId(event.target.value)}>
+                                <option value="">All Sales Representatives</option>
+                                {salesReps.map(rep => (
+                                    <option key={rep.id} value={rep.id}>{rep.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="form-group">
+                            <label>Period</label>
+                            <select className="form-input" value={range} onChange={event => handleRangeChange(event.target.value as ReportRange)}>
+                                <option value="daily">Daily</option>
+                                <option value="weekly">Weekly</option>
+                                <option value="monthly">Monthly</option>
+                                <option value="custom">Custom</option>
+                            </select>
+                        </div>
+                        <div className="form-group">
+                            <label>From</label>
+                            <input className="form-input" type="date" value={startDate} onChange={event => { setRange("custom"); setStartDate(event.target.value); }} />
+                        </div>
+                        <div className="form-group">
+                            <label>To</label>
+                            <input className="form-input" type="date" value={endDate} onChange={event => { setRange("custom"); setEndDate(event.target.value); }} />
+                        </div>
+                        <div className="form-group">
+                            <label>Invoice Payment</label>
+                            <select className="form-input" value={paymentStatus} onChange={event => setPaymentStatus(event.target.value as PaymentStatus)}>
+                                <option value="ALL">All Invoices</option>
+                                <option value="PAID">Paid</option>
+                                <option value="UNPAID">Non-paid / Balance Due</option>
+                            </select>
+                        </div>
+                        <button className="btn-primary" type="button" onClick={loadSalesRepReport} disabled={isLoading}>
+                            {isLoading ? "Loading..." : "Run Report"}
+                        </button>
+                    </div>
+
+                    {error && <div role="alert" className="sales-report-error">{error}</div>}
+
+                    {salesRepReport && (
+                        <div className="sales-rep-results">
+                            <div className="sales-rep-report-meta">
+                                <h3>Sales by Representative</h3>
+                                <span>
+                                    {salesRepReport.dateRange.startDate} – {salesRepReport.dateRange.endDate}
+                                    {salesRepReport.salesRepId
+                                        ? ` · ${salesReps.find(rep => Number(rep.id) === Number(salesRepReport.salesRepId))?.name || "Sales Representative"}`
+                                        : " · All Sales Representatives"}
+                                    {salesRepReport.paymentStatus !== "ALL"
+                                        ? ` · ${salesRepReport.paymentStatus === "PAID" ? "Paid" : "Non-paid"}`
+                                        : " · All invoices"}
+                                </span>
+                            </div>
+                            <div className="sales-rep-table-wrap">
+                                <table className="custom-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Invoice Number</th>
+                                            <th>Customer</th>
+                                            <th>Sales Representative</th>
+                                            <th>Payment Status</th>
+                                            <th style={{ textAlign: "right" }}>Amount (LKR)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {salesRepReport.invoices.map((invoice: any) => (
+                                            <tr key={invoice.id}>
+                                                <td>{new Date(invoice.invoice_date).toLocaleDateString()}</td>
+                                                <td>{invoice.invoice_number}</td>
+                                                <td>{invoice.customer_name || "-"}</td>
+                                                <td>{invoice.sales_rep_name}</td>
+                                                <td>{Number(invoice.balance_due) > 0 ? "Non-paid" : "Paid"}</td>
+                                                <td style={{ textAlign: "right" }}>{formatAmount(invoice.amount)}</td>
+                                            </tr>
+                                        ))}
+                                        {salesRepReport.invoices.length === 0 && (
+                                            <tr><td colSpan={6} style={{ textAlign: "center" }}>No invoices match these filters.</td></tr>
+                                        )}
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <th colSpan={5} style={{ textAlign: "right" }}>Total</th>
+                                            <th style={{ textAlign: "right" }}>LKR {formatAmount(salesRepReport.totalAmount)}</th>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div className="sales-report-print-row">
+                                <button type="button" className="btn-primary sales-report-print-button" onClick={() => window.print()}>
+                                    Print
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </section>
             )}
         </div>
     );

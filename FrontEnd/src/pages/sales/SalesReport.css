@@ -1,0 +1,146 @@
+.sales-reports-page>.form-title {
+    font-weight: 400;
+}
+
+.sales-report-selector {
+    display: grid;
+    grid-template-columns: minmax(100px, 220px) minmax(220px, 1fr);
+    align-items: center;
+    gap: 18px;
+    padding: 18px 0 24px;
+    border-top: 4px solid #6b94b8;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.sales-report-selector label {
+    font-weight: 600;
+    text-align: right;
+}
+
+.sales-report-heading {
+    margin: 24px 0 12px;
+}
+
+.sales-rep-report {
+    padding-top: 24px;
+}
+
+.sales-rep-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    align-items: end;
+    gap: 16px;
+    padding: 20px;
+    margin-bottom: 24px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.sales-rep-filters .btn-primary {
+    min-height: 44px;
+}
+
+.sales-report-error {
+    margin: 12px 0;
+    color: #b91c1c;
+}
+
+.sales-rep-results {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 20px;
+}
+
+.sales-rep-report-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.sales-rep-report-meta h3 {
+    color: #1e293b;
+}
+
+.sales-rep-report-meta span {
+    color: #64748b;
+}
+
+.sales-rep-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.sales-rep-table-wrap tfoot {
+    border-top: 2px solid #cbd5e1;
+    background: #f8fafc;
+}
+
+.sales-report-print-row {
+    display: flex;
+    justify-content: center;
+    padding: 28px 0 8px;
+    border-top: 1px solid #e2e8f0;
+    margin-top: 20px;
+}
+
+.sales-report-print-button {
+    min-width: 130px;
+    background-color: #4a9b5b;
+}
+
+.sales-report-print-button:hover {
+    background-color: #398149;
+}
+
+@media (max-width: 767px) {
+    .sales-report-selector {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .sales-report-selector label {
+        text-align: left;
+    }
+
+    .sales-rep-filters {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 14px;
+    }
+}
+
+@media print {
+    body * {
+        visibility: hidden !important;
+    }
+
+    .sales-rep-results,
+    .sales-rep-results * {
+        visibility: visible !important;
+    }
+
+    .sales-rep-results {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        border: 0;
+        padding: 0;
+    }
+
+    .sales-report-print-row {
+        display: none;
+    }
+
+    .sales-rep-table-wrap {
+        overflow: visible;
+    }
+
+    .sales-rep-table-wrap .custom-table {
+        display: table;
+        width: 100%;
+        white-space: normal;
+    }
+}

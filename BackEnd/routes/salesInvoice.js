@@ -236,7 +236,7 @@ router.get("/shipping", async (req, res) => {
     const connection = await promiseDb.getConnection();
     try {
         const [invoices] = await connection.query(`
-            SELECT i.id, i.invoice_number, i.invoice_date as date, i.grand_total, i.shipping_method, i.shipping_remarks, i.shipping_status, c.customer_name
+            SELECT i.id, i.customer_id, i.invoice_number, i.invoice_date as date, i.grand_total, i.shipping_method, i.shipping_remarks, i.shipping_status, c.customer_name
             FROM sales_invoices i
             LEFT JOIN customers c ON i.customer_id = c.id
             WHERE i.status = 'POSTED' AND i.shipping_status = 'TO_SHIP'

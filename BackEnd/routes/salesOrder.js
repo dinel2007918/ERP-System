@@ -33,7 +33,7 @@ async function getAvailableStock(connection, itemCode) {
 
 // 1. POST /api/sales-orders (Create Order)
 router.post("/", async (req, res) => {
-    const { customerId, poNumber, note, items, subtotal, discountTotal, grandTotal, createdBy } = req.body;
+    const { customerId, poNumber, note, items, subtotal, discountTotal, grandTotal } = req.body;
 
     if (!customerId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ success: false, message: "Missing required order data" });
@@ -74,7 +74,7 @@ router.post("/", async (req, res) => {
         const [orderResult] = await connection.query(`
             INSERT INTO sales_orders (order_number, customer_id, order_date, po_number, note, subtotal, discount_total, grand_total, status, created_by)
             VALUES (?, ?, NOW(), ?, ?, ?, ?, ?, 'PENDING', ?)
-        `, [orderNumber, customerId, poNumber || '', note || '', subtotal, discountTotal, grandTotal, createdBy || 'System']);
+        `, [orderNumber, customerId, poNumber || '', note || '', subtotal, discountTotal, grandTotal, req.user.id]);
 
         const orderId = orderResult.insertId;
 
